@@ -1,0 +1,8 @@
+backups/
+*.dump
+.env
+backend/.env
+frontend/.env.local
+backend/certs/
+node_modules/
+.DS_Store

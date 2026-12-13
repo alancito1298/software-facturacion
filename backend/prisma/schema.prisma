@@ -1,0 +1,533 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum UserRole {
+  ADMIN
+  VENDEDOR
+}
+
+enum IvaCondition {
+  RESPONSABLE_INSCRIPTO
+  MONOTRIBUTISTA
+  EXENTO
+  CONSUMIDOR_FINAL
+}
+
+enum EmitterIvaCondition {
+  RESPONSABLE_INSCRIPTO
+  MONOTRIBUTISTA
+}
+
+enum DocIdentityType {
+  CUIT
+  CUIL
+  DNI
+  SIN_IDENTIFICAR
+}
+
+enum ArcaEnvironment {
+  MOCK
+  HOMOLOGACION
+  PRODUCCION
+}
+
+enum ArcaServiceName {
+  WSFE
+  WS_SR_PADRON_A5
+}
+
+enum UnitOfMeasure {
+  UNIT
+}
+
+enum StockMovementType {
+  PURCHASE_IN
+  SALE_OUT
+  REMITO_OUT
+  RETURN_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+enum DocumentType {
+  FACTURA_A
+  FACTURA_B
+  FACTURA_C
+  NOTA_CREDITO_A
+  NOTA_CREDITO_B
+  NOTA_CREDITO_C
+  NOTA_DEBITO_A
+  NOTA_DEBITO_B
+  NOTA_DEBITO_C
+  REMITO
+  PRESUPUESTO
+  NOTA_CREDITO_INTERNA
+  NOTA_DEBITO_INTERNA
+}
+
+enum DocumentStatus {
+  DRAFT
+  PENDIENTE_ARCA
+  AUTORIZADO
+  RECHAZADO_ARCA
+  EMITIDO
+  CONVERTIDO
+  ANULADO
+}
+
+enum PaymentMethod {
+  EFECTIVO
+  TRANSFERENCIA
+  TARJETA_DEBITO
+  TARJETA_CREDITO
+  CUENTA_CORRIENTE
+}
+
+enum CurrentAccountMovementType {
+  DEBIT_SALE
+  CREDIT_PAYMENT
+  CREDIT_NOTE
+  DEBIT_NOTE
+  ADJUSTMENT
+}
+
+// ==========================================
+// 1. USUARIOS, AUTH Y AUDITORÍA
+// ==========================================
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  username     String   @unique
+  fullName     String
+  passwordHash String
+  role         UserRole @default(VENDEDOR)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens         RefreshToken[]
+  priceChanges          ProductPriceHistory[]
+  stockMovements        StockMovement[]
+  documents             Document[]
+  customerPayments      CustomerPayment[]
+  currentAccountEntries CurrentAccountMovement[]
+  auditLogs             AuditLog[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  oldData   Json?
+  newData   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+// ==========================================
+// 2. CONFIGURACIÓN FISCAL Y CACHÉ WSAA (ARCA)
+// ==========================================
+
+model FiscalConfig {
+  id                 String              @id @default("default")
+  cuit               String              @db.VarChar(11)
+  businessName       String
+  tradeName          String?
+  ivaCondition       EmitterIvaCondition @default(MONOTRIBUTISTA)
+  grossIncomeNumber  String?
+  activityStartDate  DateTime?
+  fiscalAddress      String
+  pointOfSale        Int                 @default(1)
+  arcaEnvironment    ArcaEnvironment     @default(MOCK)
+  allowNegativeStock Boolean             @default(false)
+  certPath           String?
+  keyPath            String?
+  certSubject        String?
+  certExpiresAt      DateTime?
+  updatedAt          DateTime            @updatedAt
+}
+
+model ArcaAuthToken {
+  id             String          @id @default(uuid())
+  cuit           String          @db.VarChar(11)
+  environment    ArcaEnvironment
+  service        ArcaServiceName
+  token          String          @db.Text
+  sign           String          @db.Text
+  generationTime DateTime
+  expirationTime DateTime
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([cuit, environment, service])
+}
+
+model DocumentSequence {
+  id          String       @id @default(uuid())
+  pointOfSale Int
+  type        DocumentType
+  lastNumber  Int          @default(0)
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([pointOfSale, type])
+}
+
+// ==========================================
+// 3. CATÁLOGO, PROVEEDORES, EQUIVALENCIAS Y STOCK
+// ==========================================
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  isActive  Boolean   @default(true)
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id            String        @id @default(uuid())
+  sku           String        @unique
+  barcode       String?       @unique
+  name          String
+  description   String?
+  brand         String?
+  categoryId    String?
+  unit          UnitOfMeasure @default(UNIT)
+  costPrice     Decimal       @db.Decimal(14, 4)
+  marginPercent Decimal       @default(0) @db.Decimal(7, 2)
+  salePrice     Decimal       @db.Decimal(14, 2)
+  ivaRate       Decimal       @default(21.00) @db.Decimal(5, 2)
+  minStock      Int           @default(0)
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  category        Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  suppliers       ProductSupplier[]
+  priceHistory    ProductPriceHistory[]
+  stockBalances   StockBalance[]
+  stockMovements  StockMovement[]
+  documentItems   DocumentItem[]
+  equivalentsFrom ProductEquivalence[]  @relation("EquivalenceSource")
+  equivalentsTo   ProductEquivalence[]  @relation("EquivalenceTarget")
+
+  @@index([name])
+  @@index([barcode])
+}
+
+model Supplier {
+  id        String   @id @default(uuid())
+  name      String
+  cuit      String?  @unique @db.VarChar(11)
+  phone     String?
+  email     String?
+  address   String?
+  notes     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products ProductSupplier[]
+}
+
+model ProductSupplier {
+  id                String   @id @default(uuid())
+  productId         String
+  supplierId        String
+  supplierSku       String?
+  costPrice         Decimal  @db.Decimal(14, 4)
+  isPrimary         Boolean  @default(false)
+  lastCostUpdatedAt DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, supplierId])
+  @@index([supplierSku])
+}
+
+model ProductEquivalence {
+  id                  String   @id @default(uuid())
+  productId           String
+  equivalentProductId String
+  notes               String?
+  createdAt           DateTime @default(now())
+
+  product           Product @relation("EquivalenceSource", fields: [productId], references: [id], onDelete: Cascade)
+  equivalentProduct Product @relation("EquivalenceTarget", fields: [equivalentProductId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, equivalentProductId])
+}
+
+model ProductPriceHistory {
+  id           String   @id @default(uuid())
+  productId    String
+  oldCostPrice Decimal  @db.Decimal(14, 4)
+  newCostPrice Decimal  @db.Decimal(14, 4)
+  oldSalePrice Decimal  @db.Decimal(14, 2)
+  newSalePrice Decimal  @db.Decimal(14, 2)
+  reason       String?
+  userId       String
+  createdAt    DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([productId, createdAt])
+}
+
+model Warehouse {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  balances  StockBalance[]
+  movements StockMovement[]
+}
+
+model StockBalance {
+  id          String   @id @default(uuid())
+  productId   String
+  warehouseId String
+  quantity    Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, warehouseId])
+  @@index([quantity])
+}
+
+model StockMovement {
+  id            String            @id @default(uuid())
+  productId     String
+  warehouseId   String
+  type          StockMovementType
+  quantityDelta Int
+  balanceAfter  Int
+  unitCost      Decimal?          @db.Decimal(14, 4)
+  documentId    String?
+  reason        String?
+  userId        String
+  createdAt     DateTime          @default(now())
+
+  product   Product   @relation(fields: [productId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  document  Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([productId, createdAt])
+  @@index([documentId])
+}
+
+// ==========================================
+// 4. CLIENTES Y CUENTAS CORRIENTES
+// ==========================================
+
+model Customer {
+  id             String          @id @default(uuid())
+  businessName   String
+  docType        DocIdentityType @default(SIN_IDENTIFICAR)
+  docNumber      String?         @db.VarChar(11)
+  ivaCondition   IvaCondition    @default(CONSUMIDOR_FINAL)
+  fiscalAddress  String?
+  email          String?
+  phone          String?
+  creditLimit    Decimal?        @db.Decimal(14, 2)
+  currentBalance Decimal         @default(0) @db.Decimal(14, 2)
+  isGenericFinal Boolean         @default(false)
+  padronSyncedAt DateTime?
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  documents               Document[]
+  payments                CustomerPayment[]
+  currentAccountMovements CurrentAccountMovement[]
+
+  @@unique([docType, docNumber])
+  @@index([businessName])
+}
+
+model CustomerPayment {
+  id            String        @id @default(uuid())
+  receiptNumber Int
+  customerId    String
+  amount        Decimal       @db.Decimal(14, 2)
+  method        PaymentMethod
+  reference     String?
+  notes         String?
+  userId        String
+  createdAt     DateTime      @default(now())
+
+  customer        Customer                @relation(fields: [customerId], references: [id])
+  user            User                    @relation(fields: [userId], references: [id])
+  accountMovement CurrentAccountMovement?
+
+  @@index([customerId, createdAt])
+}
+
+model CurrentAccountMovement {
+  id           String                     @id @default(uuid())
+  customerId   String
+  type         CurrentAccountMovementType
+  amountDelta  Decimal                    @db.Decimal(14, 2)
+  balanceAfter Decimal                    @db.Decimal(14, 2)
+  documentId   String?
+  paymentId    String?                    @unique
+  description  String
+  userId       String
+  createdAt    DateTime                   @default(now())
+
+  customer Customer         @relation(fields: [customerId], references: [id])
+  document Document?        @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  payment  CustomerPayment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  user     User             @relation(fields: [userId], references: [id])
+
+  @@index([customerId, createdAt])
+}
+
+// ==========================================
+// 5. VENTAS, COMPROBANTES Y AUTORIZACIÓN ARCA
+// ==========================================
+
+model Document {
+  id              String          @id @default(uuid())
+  idempotencyKey  String          @unique
+  type            DocumentType
+  status          DocumentStatus
+  pointOfSale     Int
+  number          Int?
+  issueDate       DateTime        @default(now())
+  customerId      String
+  customerName    String
+  customerDocType DocIdentityType
+  customerDocNum  String?         @db.VarChar(11)
+  customerIvaCond IvaCondition
+  customerAddress String?
+
+  subtotalNet   Decimal @db.Decimal(14, 2)
+  ivaTotal      Decimal @db.Decimal(14, 2)
+  discountTotal Decimal @default(0) @db.Decimal(14, 2)
+  totalAmount   Decimal @db.Decimal(14, 2)
+
+  sourceDocumentId  String?
+  relatedDocumentId String?
+  affectsStock      Boolean  @default(true)
+  notes             String?
+  userId            String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  customer         Customer                 @relation(fields: [customerId], references: [id])
+  user             User                     @relation(fields: [userId], references: [id])
+  sourceDocument   Document?                @relation("BudgetConversion", fields: [sourceDocumentId], references: [id])
+  convertedDocs    Document[]               @relation("BudgetConversion")
+  relatedDocument  Document?                @relation("CreditDebitRelation", fields: [relatedDocumentId], references: [id])
+  adjustingDocs    Document[]               @relation("CreditDebitRelation")
+  items            DocumentItem[]
+  payments         DocumentPayment[]
+  arcaAuth         ArcaAuthorization?
+  stockMovements   StockMovement[]
+  accountMovements CurrentAccountMovement[]
+
+  @@unique([pointOfSale, type, number])
+  @@index([issueDate])
+  @@index([status])
+  @@index([customerId])
+}
+
+model DocumentItem {
+  id           String  @id @default(uuid())
+  documentId   String
+  productId    String?
+  skuSnapshot  String
+  nameSnapshot String
+  quantity     Int
+  unitPrice    Decimal @db.Decimal(14, 2)
+  netUnitPrice Decimal @db.Decimal(14, 4)
+  ivaRate      Decimal @db.Decimal(5, 2)
+  ivaAmount    Decimal @db.Decimal(14, 2)
+  lineNetTotal Decimal @db.Decimal(14, 2)
+  lineTotal    Decimal @db.Decimal(14, 2)
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  product  Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([documentId])
+}
+
+model DocumentPayment {
+  id         String        @id @default(uuid())
+  documentId String
+  method     PaymentMethod
+  amount     Decimal       @db.Decimal(14, 2)
+  reference  String?
+  createdAt  DateTime      @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}
+
+model ArcaAuthorization {
+  id                String          @id @default(uuid())
+  documentId        String          @unique
+  environment       ArcaEnvironment
+  cbteTipo          Int
+  pointOfSale       Int
+  cbteNro           Int?
+  cae               String?         @db.VarChar(14)
+  caeExpirationDate DateTime?
+  qrPayload         Json?
+  qrUrl             String?         @db.Text
+  requestPayload    Json?
+  responsePayload   Json?
+  observations      Json?
+  attempts          Int             @default(0)
+  lastAttemptAt     DateTime?
+  lastError         String?         @db.Text
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([cae])
+  @@index([pointOfSale, cbteTipo, cbteNro])
+}
