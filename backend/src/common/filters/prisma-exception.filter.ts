@@ -3,6 +3,7 @@ import {
   Catch,
   ExceptionFilter,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Response } from 'express';
@@ -12,6 +13,8 @@ import type { Response } from 'express';
   Prisma.PrismaClientInitializationError,
 )
 export class PrismaExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(PrismaExceptionFilter.name);
+
   catch(
     exception:
       | Prisma.PrismaClientKnownRequestError
@@ -57,10 +60,15 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       });
     }
 
+    this.logger.error(
+      `Prisma error ${exception.code}: ${exception.message}`,
+      exception.meta ? JSON.stringify(exception.meta) : undefined,
+    );
+
     return response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       error: 'Internal Server Error',
-      message: 'Error inesperado en base de datos.',
+      message: `Error inesperado en base de datos (${exception.code}).`,
     });
   }
 }

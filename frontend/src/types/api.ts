@@ -324,8 +324,12 @@ export interface DocumentRecord {
   _count?: { items: number; adjustingDocs: number };
 }
 
+export type CertStorageType = "DATABASE" | "DISK" | "NONE";
+
 export interface FiscalConfig {
   id: string;
+  name: string;
+  isActive: boolean;
   cuit: string;
   businessName: string;
   tradeName: string | null;
@@ -339,6 +343,35 @@ export interface FiscalConfig {
   certSubject: string | null;
   certExpiresAt: string | null;
   hasCertificate: boolean;
+  hasPendingKey: boolean;
+  certStorage: CertStorageType;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ArcaConnectionTestResult {
+  profileId: string;
+  profileName: string;
+  cuit: string;
+  pointOfSale: number;
+  environment: "MOCK" | "HOMOLOGACION" | "PRODUCCION";
+  hasCertificate: boolean;
+  certExpiresAt: string | null;
+  wsfeOk: boolean;
+  wsaaOk: boolean;
+  wsaaExpiresAt: string | null;
+  wsaaMessage: string;
+  connected: boolean;
+  message: string;
+  checkedAt: string;
+}
+
+export interface GeneratedCsrResult {
+  csrPem: string;
+  privateKeyPem: string;
+  subject: string;
+  filename: string;
+  profile: FiscalConfig;
 }
 
 export interface ManagedUser {

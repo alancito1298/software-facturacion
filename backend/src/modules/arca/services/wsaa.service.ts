@@ -45,14 +45,24 @@ export class WsaaService {
   async getAccessTicket(
     environment: Exclude<ArcaEnvironment, 'MOCK'>,
     service: ArcaServiceName,
+    profileId?: string,
   ): Promise<ArcaCredentials> {
-    const config = await this.prisma.fiscalConfig.findUnique({
-      where: { id: 'default' },
-    });
+    const config = profileId
+      ? await this.prisma.fiscalConfig.findUnique({ where: { id: profileId } })
+      : ((await this.prisma.fiscalConfig.findFirst({
+          where: { isActive: true },
+          orderBy: { updatedAt: 'desc' },
+        })) ??
+        (await this.prisma.fiscalConfig.findFirst({
+          orderBy: { createdAt: 'asc' },
+        })));
 
-    if (!config || !config.certPath || !config.keyPath) {
+    const hasDbCert = Boolean(config?.certPem && config?.encryptedKeyPem);
+    const hasDiskCert = Boolean(config?.certPath && config?.keyPath);
+
+    if (!config || (!hasDbCert && !hasDiskCert)) {
       throw new ServiceUnavailableException(
-        'No hay certificados digitales ARCA (.crt / .key) configurados. Cargalos en Configuración antes de usar Homologación o Producción.',
+        'No hay certificados digitales ARCA (.crt / .key) configurados. Cargalos en el Panel AFIP antes de usar Homologación o Producción.',
       );
     }
 
@@ -73,10 +83,19 @@ export class WsaaService {
       };
     }
 
-    const [certPem, rawKeyContent] = await Promise.all([
-      readFile(config.certPath, 'utf8'),
-      readFile(config.keyPath, 'utf8'),
-    ]);
+    let certPem: string;
+    let rawKeyContent: string;
+
+    if (hasDbCert) {
+      certPem = config.certPem!;
+      rawKeyContent = config.encryptedKeyPem!;
+    } else {
+      [certPem, rawKeyContent] = await Promise.all([
+        readFile(config.certPath!, 'utf8'),
+        readFile(config.keyPath!, 'utf8'),
+      ]);
+    }
+
     const keyPem = decryptSecretIfNeeded(rawKeyContent);
 
     const traXml = this.buildLoginTicketRequestXml(SERVICE_ID_MAP[service]);

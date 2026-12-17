@@ -12,7 +12,7 @@ describe('StockService', () => {
         create: vi.fn(),
       },
       fiscalConfig: {
-        findUnique: vi.fn().mockResolvedValue({ allowNegativeStock: false }),
+        findFirst: vi.fn().mockResolvedValue({ allowNegativeStock: false }),
       },
       product: {
         findUnique: vi.fn(),

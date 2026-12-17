@@ -1,15 +1,52 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { ArcaEnvironment, EmitterIvaCondition } from '@prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  ArcaEnvironment,
+  EmitterIvaCondition,
+  type FiscalConfig,
+} from '@prisma/client';
 import { createPrivateKey, X509Certificate } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { encryptSecret } from '../../common/utils/crypto.util.js';
+import forge from 'node-forge';
+import {
+  decryptSecretIfNeeded,
+  encryptSecret,
+} from '../../common/utils/crypto.util.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
+  CreateFiscalProfileDto,
+  GenerateCsrDto,
   UpdateFiscalConfigDto,
   UploadCertificatesDto,
 } from './dto/fiscal-config.dto.js';
+
+export type CertStorageType = 'DATABASE' | 'DISK' | 'NONE';
+
+export interface PublicFiscalConfig {
+  id: string;
+  name: string;
+  isActive: boolean;
+  cuit: string;
+  businessName: string;
+  tradeName: string | null;
+  ivaCondition: EmitterIvaCondition;
+  grossIncomeNumber: string | null;
+  activityStartDate: Date | null;
+  fiscalAddress: string;
+  pointOfSale: number;
+  arcaEnvironment: ArcaEnvironment;
+  allowNegativeStock: boolean;
+  certSubject: string | null;
+  certExpiresAt: Date | null;
+  hasCertificate: boolean;
+  hasPendingKey: boolean;
+  certStorage: CertStorageType;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
 
 @Injectable()
 export class FiscalConfigService {
@@ -18,14 +55,69 @@ export class FiscalConfigService {
     private readonly auditService: AuditService,
   ) {}
 
-  async getConfig() {
-    const config = await this.prisma.fiscalConfig.findUnique({
-      where: { id: 'default' },
+  toPublicConfig(config: FiscalConfig): PublicFiscalConfig {
+    const hasDbCert = Boolean(config.certPem && config.encryptedKeyPem);
+    const hasDiskCert = Boolean(config.certPath && config.keyPath);
+    const certStorage: CertStorageType = hasDbCert
+      ? 'DATABASE'
+      : hasDiskCert
+        ? 'DISK'
+        : 'NONE';
+
+    return {
+      id: config.id,
+      name: config.name,
+      isActive: config.isActive,
+      cuit: config.cuit,
+      businessName: config.businessName,
+      tradeName: config.tradeName,
+      ivaCondition: config.ivaCondition,
+      grossIncomeNumber: config.grossIncomeNumber,
+      activityStartDate: config.activityStartDate,
+      fiscalAddress: config.fiscalAddress,
+      pointOfSale: config.pointOfSale,
+      arcaEnvironment: config.arcaEnvironment,
+      allowNegativeStock: config.allowNegativeStock,
+      certSubject: config.certSubject,
+      certExpiresAt: config.certExpiresAt,
+      hasCertificate: hasDbCert || hasDiskCert,
+      hasPendingKey: Boolean(config.pendingKeyEnc),
+      certStorage,
+      createdAt: config.createdAt,
+      updatedAt: config.updatedAt,
+    };
+  }
+
+  async findActiveRaw(): Promise<FiscalConfig | null> {
+    const active = await this.prisma.fiscalConfig.findFirst({
+      where: { isActive: true },
+      orderBy: { updatedAt: 'desc' },
     });
+    if (active) return active;
+
+    return this.prisma.fiscalConfig.findFirst({
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async findProfileRawById(id: string): Promise<FiscalConfig> {
+    const profile = await this.prisma.fiscalConfig.findUnique({
+      where: { id },
+    });
+    if (!profile) {
+      throw new NotFoundException(`No se encontró el perfil AFIP (${id}).`);
+    }
+    return profile;
+  }
+
+  async getConfig(): Promise<PublicFiscalConfig> {
+    const config = await this.findActiveRaw();
 
     if (!config) {
       return {
         id: 'default',
+        name: 'Perfil Principal',
+        isActive: true,
         cuit: '20111111112',
         businessName: 'Ferretería sin configurar',
         tradeName: null,
@@ -39,44 +131,142 @@ export class FiscalConfigService {
         certSubject: null,
         certExpiresAt: null,
         hasCertificate: false,
+        hasPendingKey: false,
+        certStorage: 'NONE',
       };
     }
 
-    const { certPath, keyPath, ...safeConfig } = config;
-    return {
-      ...safeConfig,
-      hasCertificate: Boolean(certPath && keyPath),
-    };
+    return this.toPublicConfig(config);
   }
 
-  async updateConfig(dto: UpdateFiscalConfigDto, userId: string) {
-    const previous = await this.prisma.fiscalConfig.findUnique({
-      where: { id: 'default' },
+  async listProfiles(): Promise<PublicFiscalConfig[]> {
+    const profiles = await this.prisma.fiscalConfig.findMany({
+      orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+    });
+    return profiles.map((p) => this.toPublicConfig(p));
+  }
+
+  async createProfile(
+    dto: CreateFiscalProfileDto,
+    userId: string,
+  ): Promise<PublicFiscalConfig> {
+    const existingCount = await this.prisma.fiscalConfig.count();
+    const shouldActivate = Boolean(dto.isActive) || existingCount === 0;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      if (shouldActivate) {
+        await tx.fiscalConfig.updateMany({
+          where: { isActive: true },
+          data: { isActive: false },
+        });
+      }
+
+      return tx.fiscalConfig.create({
+        data: {
+          name: dto.name.trim(),
+          isActive: shouldActivate,
+          cuit: dto.cuit.replace(/\D/g, ''),
+          businessName: dto.businessName.trim(),
+          tradeName: dto.tradeName?.trim() || null,
+          ivaCondition: dto.ivaCondition,
+          grossIncomeNumber: dto.grossIncomeNumber?.trim() || null,
+          activityStartDate: dto.activityStartDate
+            ? new Date(dto.activityStartDate)
+            : null,
+          fiscalAddress: dto.fiscalAddress.trim(),
+          pointOfSale: dto.pointOfSale,
+          arcaEnvironment: dto.arcaEnvironment,
+          allowNegativeStock: dto.allowNegativeStock ?? false,
+        },
+      });
     });
 
-    const updated = await this.prisma.fiscalConfig.upsert({
-      where: { id: 'default' },
-      update: {
-        cuit: dto.cuit,
-        businessName: dto.businessName?.trim(),
-        tradeName:
-          dto.tradeName !== undefined ? dto.tradeName.trim() || null : undefined,
-        ivaCondition: dto.ivaCondition,
-        grossIncomeNumber:
-          dto.grossIncomeNumber !== undefined
-            ? dto.grossIncomeNumber.trim() || null
+    await this.auditService.log({
+      userId,
+      action: 'FISCAL_PROFILE_CREATE',
+      entity: 'FiscalConfig',
+      entityId: created.id,
+      newData: this.toPublicConfig(created),
+    });
+
+    return this.toPublicConfig(created);
+  }
+
+  async updateProfile(
+    id: string,
+    dto: UpdateFiscalConfigDto,
+    userId: string,
+  ): Promise<PublicFiscalConfig> {
+    const previous = await this.findProfileRawById(id);
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (dto.isActive === true) {
+        await tx.fiscalConfig.updateMany({
+          where: { isActive: true, id: { not: id } },
+          data: { isActive: false },
+        });
+      }
+
+      return tx.fiscalConfig.update({
+        where: { id },
+        data: {
+          name: dto.name !== undefined ? dto.name.trim() : undefined,
+          isActive: dto.isActive === true ? true : undefined,
+          cuit: dto.cuit !== undefined ? dto.cuit.replace(/\D/g, '') : undefined,
+          businessName:
+            dto.businessName !== undefined
+              ? dto.businessName.trim()
+              : undefined,
+          tradeName:
+            dto.tradeName !== undefined
+              ? dto.tradeName.trim() || null
+              : undefined,
+          ivaCondition: dto.ivaCondition,
+          grossIncomeNumber:
+            dto.grossIncomeNumber !== undefined
+              ? dto.grossIncomeNumber.trim() || null
+              : undefined,
+          activityStartDate: dto.activityStartDate
+            ? new Date(dto.activityStartDate)
             : undefined,
-        activityStartDate: dto.activityStartDate
-          ? new Date(dto.activityStartDate)
-          : undefined,
-        fiscalAddress: dto.fiscalAddress?.trim(),
-        pointOfSale: dto.pointOfSale,
-        arcaEnvironment: dto.arcaEnvironment,
-        allowNegativeStock: dto.allowNegativeStock,
-      },
-      create: {
+          fiscalAddress:
+            dto.fiscalAddress !== undefined
+              ? dto.fiscalAddress.trim()
+              : undefined,
+          pointOfSale: dto.pointOfSale,
+          arcaEnvironment: dto.arcaEnvironment,
+          allowNegativeStock: dto.allowNegativeStock,
+        },
+      });
+    });
+
+    await this.auditService.log({
+      userId,
+      action: 'FISCAL_CONFIG_UPDATE',
+      entity: 'FiscalConfig',
+      entityId: updated.id,
+      oldData: this.toPublicConfig(previous),
+      newData: this.toPublicConfig(updated),
+    });
+
+    return this.toPublicConfig(updated);
+  }
+
+  async updateConfig(
+    dto: UpdateFiscalConfigDto,
+    userId: string,
+  ): Promise<PublicFiscalConfig> {
+    const active = await this.findActiveRaw();
+    if (active) {
+      return this.updateProfile(active.id, dto, userId);
+    }
+
+    const created = await this.prisma.fiscalConfig.create({
+      data: {
         id: 'default',
-        cuit: dto.cuit ?? '20111111112',
+        name: dto.name?.trim() || 'Perfil Principal',
+        isActive: true,
+        cuit: dto.cuit?.replace(/\D/g, '') ?? '20111111112',
         businessName: dto.businessName?.trim() ?? 'Ferretería Demo',
         tradeName: dto.tradeName?.trim() || null,
         ivaCondition:
@@ -96,25 +286,98 @@ export class FiscalConfigService {
       userId,
       action: 'FISCAL_CONFIG_UPDATE',
       entity: 'FiscalConfig',
-      entityId: 'default',
-      oldData: previous,
-      newData: updated,
+      entityId: created.id,
+      newData: this.toPublicConfig(created),
     });
 
-    const { certPath, keyPath, ...safeConfig } = updated;
-    return {
-      ...safeConfig,
-      hasCertificate: Boolean(certPath && keyPath),
-    };
+    return this.toPublicConfig(created);
   }
 
-  async uploadCertificates(dto: UploadCertificatesDto, userId: string) {
-    const certPem = dto.certPem?.trim();
-    const keyPem = dto.keyPem?.trim();
+  async activateProfile(
+    id: string,
+    userId: string,
+  ): Promise<PublicFiscalConfig> {
+    await this.findProfileRawById(id);
 
-    if (!certPem || !keyPem) {
+    const activated = await this.prisma.$transaction(async (tx) => {
+      await tx.fiscalConfig.updateMany({
+        where: { isActive: true, id: { not: id } },
+        data: { isActive: false },
+      });
+
+      return tx.fiscalConfig.update({
+        where: { id },
+        data: { isActive: true },
+      });
+    });
+
+    await this.auditService.log({
+      userId,
+      action: 'FISCAL_PROFILE_ACTIVATE',
+      entity: 'FiscalConfig',
+      entityId: activated.id,
+      newData: {
+        name: activated.name,
+        cuit: activated.cuit,
+        pointOfSale: activated.pointOfSale,
+        arcaEnvironment: activated.arcaEnvironment,
+      },
+    });
+
+    return this.toPublicConfig(activated);
+  }
+
+  async deleteProfile(id: string, userId: string): Promise<{ deleted: true }> {
+    const profile = await this.findProfileRawById(id);
+
+    if (profile.isActive) {
       throw new BadRequestException(
-        'Debés proporcionar tanto el certificado (.crt) como la clave privada (.key).',
+        'No podés eliminar el perfil AFIP activo. Activá otro perfil primero.',
+      );
+    }
+
+    const total = await this.prisma.fiscalConfig.count();
+    if (total <= 1) {
+      throw new BadRequestException(
+        'Debe existir al menos un perfil fiscal en el sistema.',
+      );
+    }
+
+    await this.prisma.fiscalConfig.delete({ where: { id } });
+
+    await this.auditService.log({
+      userId,
+      action: 'FISCAL_PROFILE_DELETE',
+      entity: 'FiscalConfig',
+      entityId: id,
+      oldData: this.toPublicConfig(profile),
+    });
+
+    return { deleted: true };
+  }
+
+  async uploadCertificatesForProfile(
+    profileId: string,
+    dto: UploadCertificatesDto,
+    userId: string,
+  ): Promise<PublicFiscalConfig> {
+    const profile = await this.findProfileRawById(profileId);
+    const certPem = dto.certPem?.trim();
+    let keyPem = dto.keyPem?.trim();
+
+    if (!certPem) {
+      throw new BadRequestException(
+        'Debés proporcionar el certificado digital X.509 (.crt / .pem).',
+      );
+    }
+
+    if (!keyPem && profile.pendingKeyEnc) {
+      keyPem = decryptSecretIfNeeded(profile.pendingKeyEnc);
+    }
+
+    if (!keyPem) {
+      throw new BadRequestException(
+        'Debés proporcionar la clave privada (.key) o generar primero un par clave + CSR para este perfil.',
       );
     }
 
@@ -141,53 +404,124 @@ export class FiscalConfigService {
       );
     }
 
-    const certsDir = resolve(process.cwd(), 'certs');
-    await mkdir(certsDir, { recursive: true });
-    const certPath = join(certsDir, 'arca.crt');
-    const keyPath = join(certsDir, 'arca.key.enc');
-
-    const encryptedKey = encryptSecret(keyPem);
-    await writeFile(certPath, `${certPem}\n`, { encoding: 'utf8', mode: 0o600 });
-    await writeFile(keyPath, `${encryptedKey}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-
+    const encryptedKeyPem = encryptSecret(keyPem);
     const certExpiresAt = new Date(x509.validTo);
     const certSubject = x509.subject.replace(/\n/g, ', ');
 
-    const updated = await this.prisma.fiscalConfig.upsert({
-      where: { id: 'default' },
-      update: {
-        certPath,
-        keyPath,
+    const updated = await this.prisma.fiscalConfig.update({
+      where: { id: profile.id },
+      data: {
+        certPem: `${certPem}\n`,
+        encryptedKeyPem,
+        pendingKeyEnc: null,
         certSubject,
         certExpiresAt,
       },
-      create: {
-        id: 'default',
-        cuit: '20111111112',
-        businessName: 'Ferretería Demo',
-        fiscalAddress: '',
-        certPath,
-        keyPath,
-        certSubject,
-        certExpiresAt,
-      },
+    });
+
+    // Invalida tokens WSAA cacheados del CUIT para forzar re-autenticación con el nuevo cert
+    await this.prisma.arcaAuthToken.deleteMany({
+      where: { cuit: updated.cuit.replace(/\D/g, '') },
     });
 
     await this.auditService.log({
       userId,
       action: 'ARCA_CERTIFICATES_UPLOAD',
       entity: 'FiscalConfig',
-      entityId: 'default',
-      newData: { certSubject, certExpiresAt },
+      entityId: updated.id,
+      newData: {
+        profileName: updated.name,
+        certSubject,
+        certExpiresAt,
+        storage: 'DATABASE',
+      },
     });
 
-    const { certPath: _c, keyPath: _k, ...safeConfig } = updated;
+    return this.toPublicConfig(updated);
+  }
+
+  async uploadCertificates(
+    dto: UploadCertificatesDto,
+    userId: string,
+  ): Promise<PublicFiscalConfig> {
+    const active = await this.findActiveRaw();
+    if (!active) {
+      const created = await this.prisma.fiscalConfig.create({
+        data: {
+          id: 'default',
+          name: 'Perfil Principal',
+          isActive: true,
+          cuit: '20111111112',
+          businessName: 'Ferretería Demo',
+          fiscalAddress: '',
+        },
+      });
+      return this.uploadCertificatesForProfile(created.id, dto, userId);
+    }
+    return this.uploadCertificatesForProfile(active.id, dto, userId);
+  }
+
+  async generateCsrForProfile(
+    profileId: string,
+    dto: GenerateCsrDto,
+    userId: string,
+  ): Promise<{
+    csrPem: string;
+    privateKeyPem: string;
+    subject: string;
+    filename: string;
+    profile: PublicFiscalConfig;
+  }> {
+    const profile = await this.findProfileRawById(profileId);
+    const cuit = profile.cuit.replace(/\D/g, '');
+    if (!/^\d{11}$/.test(cuit)) {
+      throw new BadRequestException(
+        'El perfil debe tener un CUIT válido de 11 dígitos antes de generar un CSR.',
+      );
+    }
+
+    const commonName =
+      dto.commonName?.trim() ||
+      `ferreteria-${profile.arcaEnvironment.toLowerCase()}-pv${profile.pointOfSale}`;
+    const organizationName =
+      dto.organizationName?.trim() || profile.businessName;
+
+    const keys = forge.pki.rsa.generateKeyPair({ bits: 2048 });
+    const csr = forge.pki.createCertificationRequest();
+    csr.publicKey = keys.publicKey;
+    csr.setSubject([
+      { name: 'countryName', value: 'AR' },
+      { name: 'organizationName', value: organizationName },
+      { name: 'commonName', value: commonName },
+      { type: '2.5.4.5', value: `CUIT ${cuit}` },
+    ]);
+    csr.sign(keys.privateKey, forge.md.sha256.create());
+
+    const csrPem = forge.pki.certificationRequestToPem(csr);
+    const privateKeyPem = forge.pki.privateKeyToPem(keys.privateKey);
+    const pendingKeyEnc = encryptSecret(privateKeyPem);
+
+    const updated = await this.prisma.fiscalConfig.update({
+      where: { id: profile.id },
+      data: { pendingKeyEnc },
+    });
+
+    const subject = `C=AR, O=${organizationName}, CN=${commonName}, serialNumber=CUIT ${cuit}`;
+
+    await this.auditService.log({
+      userId,
+      action: 'ARCA_CSR_GENERATED',
+      entity: 'FiscalConfig',
+      entityId: profile.id,
+      newData: { profileName: profile.name, subject },
+    });
+
     return {
-      ...safeConfig,
-      hasCertificate: true,
+      csrPem,
+      privateKeyPem,
+      subject,
+      filename: `arca_${cuit}_${profile.arcaEnvironment.toLowerCase()}.csr`,
+      profile: this.toPublicConfig(updated),
     };
   }
 }

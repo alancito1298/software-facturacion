@@ -148,8 +148,8 @@ export class StockService {
 
     const movement = await this.prisma.$transaction(async (tx) => {
       const warehouseId = await this.resolveWarehouseId(tx, dto.warehouseId);
-      const fiscalConfig = await tx.fiscalConfig.findUnique({
-        where: { id: 'default' },
+      const fiscalConfig = await tx.fiscalConfig.findFirst({
+        where: { isActive: true },
         select: { allowNegativeStock: true },
       });
 

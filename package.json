@@ -1,0 +1,21 @@
+{
+  "name": "software-facturacion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ERP / POS + Facturación Electrónica ARCA - Monorepo scripts para desarrollo en paralelo",
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail -n API,WEB -c cyan,magenta \"npm --prefix backend run start:dev\" \"npm --prefix frontend run dev\"",
+    "dev:backend": "npm --prefix backend run start:dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "concurrently -n API,WEB -c cyan,magenta \"npm --prefix backend run build\" \"npm --prefix frontend run build\"",
+    "lint": "concurrently -n API,WEB -c cyan,magenta \"npm --prefix backend run lint\" \"npm --prefix frontend run lint\"",
+    "test:backend": "npm --prefix backend run test",
+    "prisma:generate": "npm --prefix backend run prisma:generate",
+    "prisma:migrate": "npm --prefix backend run prisma:migrate",
+    "prisma:seed": "npm --prefix backend run prisma:seed",
+    "prisma:studio": "npm --prefix backend run prisma:studio"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  }
+}

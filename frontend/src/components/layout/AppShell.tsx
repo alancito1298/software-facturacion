@@ -33,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Proveedores", href: "/proveedores", icon: Truck },
   { label: "Usuarios", href: "/usuarios", icon: Shield, adminOnly: true },
   {
-    label: "Configuración",
+    label: "AFIP y Config.",
     href: "/configuracion",
     icon: Settings,
     adminOnly: true,

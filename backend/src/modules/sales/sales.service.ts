@@ -637,9 +637,14 @@ export class SalesService {
     const lockKey = `${doc.pointOfSale}:${doc.arcaAuth.cbteTipo}`;
 
     return this.withArcaLock(lockKey, async () => {
-      const fiscalConfig = await this.prisma.fiscalConfig.findUnique({
-        where: { id: 'default' },
-      });
+      const fiscalConfig =
+        (await this.prisma.fiscalConfig.findFirst({
+          where: { isActive: true },
+          orderBy: { updatedAt: 'desc' },
+        })) ??
+        (await this.prisma.fiscalConfig.findFirst({
+          orderBy: { createdAt: 'asc' },
+        }));
       const emitterCuit = fiscalConfig?.cuit ?? '20111111112';
       const cbteTipo = doc.arcaAuth!.cbteTipo;
 
@@ -932,14 +937,21 @@ export class SalesService {
   }
 
   private async getOrDefaultFiscalConfig(tx: Prisma.TransactionClient) {
-    const existing = await tx.fiscalConfig.findUnique({
-      where: { id: 'default' },
-    });
+    const existing =
+      (await tx.fiscalConfig.findFirst({
+        where: { isActive: true },
+        orderBy: { updatedAt: 'desc' },
+      })) ??
+      (await tx.fiscalConfig.findFirst({
+        orderBy: { createdAt: 'asc' },
+      }));
     if (existing) return existing;
 
     return tx.fiscalConfig.create({
       data: {
         id: 'default',
+        name: 'Perfil Principal',
+        isActive: true,
         cuit: '20111111112',
         businessName: 'Ferretería Demo S.R.L.',
         fiscalAddress: 'Dirección sin configurar',
