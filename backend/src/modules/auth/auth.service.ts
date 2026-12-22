@@ -23,6 +23,9 @@ export class AuthService {
       where: {
         OR: [{ email: identifier }, { username: identifier }],
       },
+      include: {
+        business: { select: { id: true, code: true, name: true } },
+      },
     });
 
     if (!user || !user.isActive) {
@@ -52,6 +55,8 @@ export class AuthService {
         username: user.username,
         fullName: user.fullName,
         role: user.role,
+        businessId: user.businessId,
+        business: user.business,
       },
     };
   }
@@ -60,7 +65,13 @@ export class AuthService {
     const tokenHash = this.hashToken(refreshToken);
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
-      include: { user: true },
+      include: {
+        user: {
+          include: {
+            business: { select: { id: true, code: true, name: true } },
+          },
+        },
+      },
     });
 
     if (
@@ -88,6 +99,8 @@ export class AuthService {
         username: stored.user.username,
         fullName: stored.user.fullName,
         role: stored.user.role,
+        businessId: stored.user.businessId,
+        business: stored.user.business,
       },
     };
   }

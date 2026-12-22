@@ -120,61 +120,61 @@ export default function DashboardHomePage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-zinc-200 bg-white p-5">
-          <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-medium uppercase">
+          <div className="flex items-center justify-between text-zinc-600">
+            <span className="text-xs font-bold uppercase">
               Productos activos
             </span>
-            <Package className="h-4 w-4" />
+            <Package className="h-5 w-5" />
           </div>
-          <p className="mt-2 text-2xl font-semibold text-zinc-900">
+          <p className="mt-2 text-3xl font-extrabold text-zinc-950">
             {summary.totalActiveProducts}
           </p>
         </div>
 
         <div className="rounded-xl border border-zinc-200 bg-white p-5">
-          <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-medium uppercase">Stock bajo</span>
+          <div className="flex items-center justify-between text-zinc-600">
+            <span className="text-xs font-bold uppercase">Stock bajo</span>
             <AlertTriangle
-              className={`h-4 w-4 ${summary.lowStockCount > 0 ? "text-amber-600" : ""}`}
+              className={`h-5 w-5 ${summary.lowStockCount > 0 ? "text-amber-600" : ""}`}
             />
           </div>
-          <p className="mt-2 text-2xl font-semibold text-zinc-900">
+          <p className="mt-2 text-3xl font-extrabold text-zinc-950">
             {summary.lowStockCount}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs font-medium text-zinc-600">
             Artículos en o debajo del mínimo
           </p>
         </div>
 
         <div className="rounded-xl border border-zinc-200 bg-white p-5">
-          <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-medium uppercase">Ventas de hoy</span>
-            <Receipt className="h-4 w-4" />
+          <div className="flex items-center justify-between text-zinc-600">
+            <span className="text-xs font-bold uppercase">Ventas de hoy</span>
+            <Receipt className="h-5 w-5" />
           </div>
-          <p className="mt-2 text-2xl font-semibold text-zinc-900">
+          <p className="mt-2 text-2xl font-extrabold text-zinc-950">
             {formatARS(summary.todaySalesTotal)}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs font-medium text-zinc-600">
             {summary.todaySalesCount} comprobantes emitidos
           </p>
         </div>
 
         <div className="rounded-xl border border-zinc-200 bg-white p-5">
-          <div className="flex items-center justify-between text-zinc-500">
-            <span className="text-xs font-medium uppercase">Estado ARCA</span>
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+          <div className="flex items-center justify-between text-zinc-600">
+            <span className="text-xs font-bold uppercase">Estado ARCA</span>
+            <ShieldCheck className="h-5 w-5 text-emerald-700" />
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-xs font-medium text-white">
+            <span className="rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-white">
               {summary.arca.environment}
             </span>
-            <span className="text-xs text-zinc-600">
+            <span className="text-sm font-bold text-zinc-800">
               PV {String(summary.arca.pointOfSale).padStart(4, "0")}
             </span>
           </div>
-          <p className="mt-1.5 text-xs text-zinc-500">
+          <p className="mt-1.5 text-xs font-medium text-zinc-600">
             {summary.arca.certExpiresAt
               ? `Vence cert: ${formatDate(summary.arca.certExpiresAt)}`
               : "Certificado sin cargar (modo simulado)"}

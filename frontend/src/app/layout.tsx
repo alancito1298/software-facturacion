@@ -14,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Ferretería — Gestión, Stock y Facturación ARCA",
-  description: "Sistema POS, stock, cuentas corrientes y facturación electrónica ARCA",
+  title: "CajaClara — Gestión Comercial, POS y Facturación ARCA",
+  description:
+    "CajaClara: sistema multi-comercio de punto de venta, stock, cuentas corrientes, parte diario y facturación electrónica ARCA",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

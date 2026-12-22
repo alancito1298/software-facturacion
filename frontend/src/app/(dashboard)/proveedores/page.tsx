@@ -98,16 +98,14 @@ export default function ProveedoresPage() {
           </p>
         </div>
 
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => openModal(null)}
-            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
-          >
-            <Plus className="h-4 w-4" />
-            Nuevo proveedor
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => openModal(null)}
+          className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+        >
+          <Plus className="h-4 w-4" />
+          Nuevo distribuidor / proveedor
+        </button>
       </div>
 
       <div className="relative max-w-md">

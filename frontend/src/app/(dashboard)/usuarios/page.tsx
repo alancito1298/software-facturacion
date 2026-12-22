@@ -1,15 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Pencil, Plus, Shield, UserCheck, UserX, X } from "lucide-react";
+import { Building2, Pencil, Plus, Shield, UserCheck, UserX, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/formatters";
 import type { ManagedUser, UserRole } from "@/types/api";
 
 export default function UsuariosPage() {
-  const { isAdmin, user: currentUser } = useAuth();
+  const { isAdmin, user: currentUser, businesses, activeBusiness } = useAuth();
   const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [filterBusinessId, setFilterBusinessId] = useState(() =>
+    typeof window !== "undefined"
+      ? (new URLSearchParams(window.location.search).get("businessId") ?? "")
+      : "",
+  );
   const [loading, setLoading] = useState(true);
 
   const [modalUser, setModalUser] = useState<ManagedUser | null | undefined>(
@@ -19,14 +24,16 @@ export default function UsuariosPage() {
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<UserRole>("VENDEDOR");
+  const [businessId, setBusinessId] = useState("");
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (bizFilter: string) => {
     setLoading(true);
     try {
-      const data = await apiFetch<ManagedUser[]>("/users");
+      const qs = bizFilter ? `?businessId=${encodeURIComponent(bizFilter)}` : "";
+      const data = await apiFetch<ManagedUser[]>(`/users${qs}`);
       setUsers(data);
     } finally {
       setLoading(false);
@@ -35,18 +42,8 @@ export default function UsuariosPage() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    let active = true;
-    apiFetch<ManagedUser[]>("/users")
-      .then((data) => {
-        if (active) setUsers(data);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isAdmin]);
+    void loadUsers(filterBusinessId);
+  }, [isAdmin, filterBusinessId, loadUsers]);
 
   if (!isAdmin) {
     return (
@@ -62,6 +59,11 @@ export default function UsuariosPage() {
     setUsername(u?.username ?? "");
     setFullName(u?.fullName ?? "");
     setRole(u?.role ?? "VENDEDOR");
+    setBusinessId(
+      u
+        ? (u.businessId ?? "")
+        : (filterBusinessId || activeBusiness?.id || businesses[0]?.id || ""),
+    );
     setPassword("");
     setError(null);
   };
@@ -71,8 +73,15 @@ export default function UsuariosPage() {
     setSaving(true);
     setError(null);
     try {
+      const normalizedBusinessId =
+        role === "ADMIN" ? businessId || null : businessId || null;
+
       if (modalUser) {
-        const body: Record<string, unknown> = { fullName, role };
+        const body: Record<string, unknown> = {
+          fullName,
+          role,
+          businessId: normalizedBusinessId,
+        };
         if (password.trim()) body.password = password;
         await apiFetch(`/users/${modalUser.id}`, {
           method: "PATCH",
@@ -86,12 +95,13 @@ export default function UsuariosPage() {
             username,
             fullName,
             role,
+            businessId: normalizedBusinessId,
             password,
           }),
         });
       }
       setModalUser(undefined);
-      await loadUsers();
+      await loadUsers(filterBusinessId);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "No se pudo guardar el usuario",
@@ -106,30 +116,46 @@ export default function UsuariosPage() {
       method: "PATCH",
       body: JSON.stringify({ isActive: !target.isActive }),
     });
-    await loadUsers();
+    await loadUsers(filterBusinessId);
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-            Usuarios y Roles
+            Usuarios y Vendedores por Comercio
           </h1>
           <p className="text-sm text-zinc-500">
             Administrá los accesos de dueños (<code>ADMIN</code>) y operadores de
-            mostrador (<code>VENDEDOR</code>).
+            mostrador (<code>VENDEDOR</code>) asignados a cada comercio.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => openModal(null)}
-          className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
-        >
-          <Plus className="h-4 w-4" />
-          Nuevo usuario
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filtrar usuarios por comercio"
+            value={filterBusinessId}
+            onChange={(e) => setFilterBusinessId(e.target.value)}
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-bold text-zinc-900"
+          >
+            <option value="">Todos los comercios</option>
+            {businesses.map((biz) => (
+              <option key={biz.id} value={biz.id}>
+                {biz.name} ({biz.code})
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => openModal(null)}
+            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+          >
+            <Plus className="h-4 w-4" />
+            Nuevo usuario
+          </button>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
@@ -138,6 +164,7 @@ export default function UsuariosPage() {
             <tr>
               <th className="px-4 py-3">Operador</th>
               <th className="px-4 py-3">Usuario / Email</th>
+              <th className="px-4 py-3">Comercio</th>
               <th className="px-4 py-3">Rol</th>
               <th className="px-4 py-3">Estado</th>
               <th className="px-4 py-3">Alta</th>
@@ -147,7 +174,7 @@ export default function UsuariosPage() {
           <tbody className="divide-y divide-zinc-100">
             {loading ? (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-zinc-500">
+                <td colSpan={7} className="p-8 text-center text-zinc-500">
                   Cargando usuarios...
                 </td>
               </tr>
@@ -169,6 +196,18 @@ export default function UsuariosPage() {
                         @{u.username}
                       </p>
                       <p>{u.email}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {u.business ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-zinc-50 px-2.5 py-1 font-bold text-zinc-900">
+                          <Building2 className="h-3.5 w-3.5 text-zinc-600" />
+                          {u.business.name}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 font-bold text-amber-950">
+                          Todos (Global)
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -290,7 +329,7 @@ export default function UsuariosPage() {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="caja2@ferreteria.local"
+                      placeholder="caja2@cajaclara.local"
                       className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
                     />
                   </div>
@@ -307,7 +346,28 @@ export default function UsuariosPage() {
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
                 >
                   <option value="VENDEDOR">VENDEDOR (Mostrador / POS)</option>
-                  <option value="ADMIN">ADMIN (Acceso total)</option>
+                  <option value="ADMIN">ADMIN (Acceso total multi-comercio)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">
+                  Comercio asignado {role === "VENDEDOR" ? "*" : "(opcional)"}
+                </label>
+                <select
+                  required={role === "VENDEDOR"}
+                  value={businessId}
+                  onChange={(e) => setBusinessId(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                >
+                  {role === "ADMIN" && (
+                    <option value="">Acceso global a todos los comercios</option>
+                  )}
+                  {businesses.map((biz) => (
+                    <option key={biz.id} value={biz.id}>
+                      {biz.name} ({biz.code})
+                    </option>
+                  ))}
                 </select>
               </div>
 

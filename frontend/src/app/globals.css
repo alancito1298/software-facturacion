@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #e2e8f0;
+  --foreground: #09090b;
+  --a11y-font-scale: 18px;
 }
 
 @theme inline {
@@ -10,17 +11,98 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Escala tipográfica ampliada para baja visibilidad */
+  --text-xs: 0.9rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 1.02rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.28rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.45rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 1.15;
+
+  /* Contraste reforzado en textos secundarios */
+  --color-zinc-400: #52525b;
+  --color-zinc-500: #3f3f46;
+  --color-zinc-600: #27272a;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  font-size: var(--a11y-font-scale);
+}
+
+html[data-text-scale="normal"] {
+  --a11y-font-scale: 16px;
+}
+
+html[data-text-scale="large"] {
+  --a11y-font-scale: 18px;
+}
+
+html[data-text-scale="xlarge"] {
+  --a11y-font-scale: 20px;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Números legibles y alineados en tablas e inputs */
+table,
+th,
+td,
+input[type="number"],
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bordes y márgenes más marcados en rojo en tarjetas, tablas y controles */
+.border-zinc-200 {
+  border-color: #dc2626 !important;
+}
+
+.border-zinc-300 {
+  border-color: #b91c1c !important;
+}
+
+.divide-zinc-100 > :not(:last-child),
+.divide-zinc-200 > :not(:last-child) {
+  border-color: #f87171 !important;
+}
+
+/* Contornos marcados en cards, inputs y selects */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  border-width: 2px;
+  color: #09090b;
+}
+
+.rounded-xl.border,
+.rounded-2xl.border {
+  border-width: 2px;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.08);
+}
+
+/* Foco altamente visible para navegación por teclado y baja visibilidad */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #1d4ed8 !important;
+  outline-offset: 2px !important;
+}
+
+/* Textos micro heredados se elevan para mantener legibilidad mínima */
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.85rem !important;
+  line-height: 1.35 !important;
 }

@@ -6,6 +6,7 @@ import { ArcaEnvironment, ArcaServiceName } from '@prisma/client';
 import { XMLParser } from 'fast-xml-parser';
 import { readFile } from 'node:fs/promises';
 import forge from 'node-forge';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service.js';
 import { decryptSecretIfNeeded } from '../../../common/utils/crypto.util.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 
@@ -37,7 +38,10 @@ export class WsaaService {
     parseTagValue: false,
   });
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+  ) {}
 
   /**
    * Devuelve un Ticket de Acceso (token + sign) válido desde PostgreSQL o autentica contra WSAA.
@@ -47,13 +51,15 @@ export class WsaaService {
     service: ArcaServiceName,
     profileId?: string,
   ): Promise<ArcaCredentials> {
+    const businessId = this.tenantContext.getOptionalBusinessId();
     const config = profileId
       ? await this.prisma.fiscalConfig.findUnique({ where: { id: profileId } })
       : ((await this.prisma.fiscalConfig.findFirst({
-          where: { isActive: true },
+          where: { isActive: true, ...(businessId ? { businessId } : {}) },
           orderBy: { updatedAt: 'desc' },
         })) ??
         (await this.prisma.fiscalConfig.findFirst({
+          where: businessId ? { businessId } : undefined,
           orderBy: { createdAt: 'asc' },
         })));
 

@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsOptional,
   IsString,
+  IsUUID,
   MinLength,
 } from 'class-validator';
 
@@ -18,6 +19,11 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
+
+  @ApiPropertyOptional({ description: 'Comercio asignado (null = acceso global solo para ADMIN)' })
+  @IsOptional()
+  @IsUUID()
+  businessId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

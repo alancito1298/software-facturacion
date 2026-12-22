@@ -1,11 +1,36 @@
 export type UserRole = "ADMIN" | "VENDEDOR";
 
+export interface BusinessSummary {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface BusinessRecord {
+  id: string;
+  code: string;
+  name: string;
+  cuit: string | null;
+  address: string | null;
+  phone: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    users: number;
+    products: number;
+    documents: number;
+  };
+}
+
 export interface AuthUser {
   id: string;
   email: string;
   username: string;
   fullName: string;
   role: UserRole;
+  businessId?: string | null;
+  business?: BusinessSummary | null;
 }
 
 export interface AuthResponse {
@@ -204,6 +229,8 @@ export type DocumentStatus =
 
 export interface Customer {
   id: string;
+  businessId?: string | null;
+  business?: BusinessSummary | null;
   businessName: string;
   docType: DocIdentityType;
   docNumber: string | null;
@@ -380,7 +407,174 @@ export interface ManagedUser {
   username: string;
   fullName: string;
   role: UserRole;
+  businessId?: string | null;
+  business?: BusinessSummary | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export type DocumentTemplateKind = "FACTURA" | "REMITO" | "PRESUPUESTO";
+
+export interface DocumentTemplate {
+  id: string;
+  kind: DocumentTemplateKind;
+  customTitle: string | null;
+  headerSubtitle: string | null;
+  logoDataUrl: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  primaryColor: string;
+  accentColor: string;
+  showLogo: boolean;
+  showTradeName: boolean;
+  showSku: boolean;
+  showUnitPrice: boolean;
+  showIvaBreakdown: boolean;
+  showPaymentMethods: boolean;
+  showNotes: boolean;
+  showCustomerAddress: boolean;
+  showSignatureLine: boolean;
+  validityDays: number | null;
+  termsText: string | null;
+  footerText: string | null;
+  defaultFormat: "A4" | "TICKET_80" | "TICKET_58";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DailyReportStatus = "OPEN" | "CLOSED";
+export type CashMovementType = "INCOME" | "EXPENSE";
+
+export interface CashMovementItem {
+  id: string;
+  dailyReportId: string;
+  type: CashMovementType;
+  amount: string;
+  method: PaymentMethod;
+  category: string | null;
+  description: string;
+  userId: string;
+  createdAt: string;
+  user?: {
+    id: string;
+    fullName: string;
+    username: string;
+  };
+}
+
+export interface DailyReportRecord {
+  id: string;
+  reportDate: string;
+  status: DailyReportStatus;
+  openingBalance: string;
+  countedCash: string | null;
+  expectedCash: string;
+  cashDifference: string;
+  salesCount: number;
+  invoicesTotal: string;
+  remitosTotal: string;
+  creditNotesTotal: string;
+  budgetsCount: number;
+  netSalesTotal: string;
+  cashSalesTotal: string;
+  transferSalesTotal: string;
+  debitSalesTotal: string;
+  creditSalesTotal: string;
+  currentAccountTotal: string;
+  customerPaymentsTotal: string;
+  customerPaymentsCash: string;
+  manualIncomeTotal: string;
+  manualExpenseTotal: string;
+  manualIncomeCash: string;
+  manualExpenseCash: string;
+  notes: string | null;
+  closedAt: string | null;
+  lastSyncedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { movements: number };
+}
+
+export interface DailyReportDetailResponse {
+  report: DailyReportRecord;
+  movements: CashMovementItem[];
+  documents: Array<{
+    id: string;
+    type: DocumentType;
+    status: DocumentStatus;
+    pointOfSale: number;
+    number: number | null;
+    issueDate: string;
+    customerName: string;
+    totalAmount: string;
+    cae: string | null;
+    payments: Array<{ method: PaymentMethod; amount: string }>;
+    user: { id: string; fullName: string; username: string };
+  }>;
+  customerPayments: Array<{
+    id: string;
+    receiptNumber: number;
+    customerName: string;
+    amount: string;
+    method: PaymentMethod;
+    reference: string | null;
+    createdAt: string;
+    user: { id: string; fullName: string; username: string };
+  }>;
+}
+
+export interface AdminMonitorBusinessItem {
+  id: string;
+  code: string;
+  name: string;
+  cuit: string | null;
+  address: string | null;
+  phone: string | null;
+  isActive: boolean;
+  arca: {
+    environment: "MOCK" | "HOMOLOGACION" | "PRODUCCION";
+    pointOfSale: number;
+    hasCertificate: boolean;
+    certExpiresAt: string | null;
+    certDaysRemaining: number | null;
+  };
+  todaySalesCount: number;
+  todaySalesTotal: number;
+  monthSalesCount: number;
+  monthSalesTotal: number;
+  pendingArcaCount: number;
+  lastSaleAt: string | null;
+  dailyReportToday: {
+    status: "OPEN" | "CLOSED" | "NONE";
+    expectedCash: number;
+    cashDifference: number;
+  };
+  productsCount: number;
+  lowStockCount: number;
+  customersCount: number;
+  debtorsCount: number;
+  totalCustomerDebt: number;
+  activeSellersCount: number;
+  totalUsersCount: number;
+}
+
+export interface AdminMonitorResponse {
+  generatedAt: string;
+  todayDate: string;
+  totals: {
+    totalBusinesses: number;
+    activeBusinesses: number;
+    todaySalesCount: number;
+    todaySalesTotal: number;
+    monthSalesCount: number;
+    monthSalesTotal: number;
+    pendingArcaCount: number;
+    totalCustomerDebt: number;
+    totalDebtorsCount: number;
+    totalLowStockCount: number;
+    totalActiveSellers: number;
+  };
+  businesses: AdminMonitorBusinessItem[];
 }

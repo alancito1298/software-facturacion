@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DocumentStatus, DocumentType } from '@prisma/client';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { FiscalConfigService } from '../fiscal-config/fiscal-config.service.js';
 import { StockService } from '../stock/stock.service.js';
@@ -17,9 +18,11 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     private readonly stockService: StockService,
     private readonly fiscalConfigService: FiscalConfigService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   async getSummary() {
+    const businessId = this.tenantContext.getBusinessId();
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
@@ -30,10 +33,11 @@ export class DashboardService {
       pendingArcaCount,
       fiscalConfig,
     ] = await Promise.all([
-      this.prisma.product.count({ where: { isActive: true } }),
+      this.prisma.product.count({ where: { businessId, isActive: true } }),
       this.stockService.getLowStockAlerts(),
       this.prisma.document.aggregate({
         where: {
+          businessId,
           issueDate: { gte: startOfToday },
           type: {
             in: [
@@ -55,7 +59,7 @@ export class DashboardService {
         _sum: { totalAmount: true },
       }),
       this.prisma.document.count({
-        where: { status: DocumentStatus.PENDIENTE_ARCA },
+        where: { businessId, status: DocumentStatus.PENDIENTE_ARCA },
       }),
       this.fiscalConfigService.getConfig(),
     ]);

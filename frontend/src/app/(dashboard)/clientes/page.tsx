@@ -30,10 +30,11 @@ const IVA_LABELS: Record<IvaCondition, string> = {
 };
 
 export default function ClientesPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, switchBusiness } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState("");
   const [withDebt, setWithDebt] = useState(false);
+  const [allBusinesses, setAllBusinesses] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [modalCustomer, setModalCustomer] = useState<
@@ -53,27 +54,31 @@ export default function ClientesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadCustomers = useCallback(async (q: string, onlyDebt: boolean) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ limit: "50" });
-      if (q.trim()) params.set("q", q.trim());
-      if (onlyDebt) params.set("withDebt", "true");
-      const res = await apiFetch<PaginatedResponse<Customer>>(
-        `/customers?${params.toString()}`,
-      );
-      setCustomers(res.data);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadCustomers = useCallback(
+    async (q: string, onlyDebt: boolean, showAllBiz: boolean) => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({ limit: "50" });
+        if (q.trim()) params.set("q", q.trim());
+        if (onlyDebt) params.set("withDebt", "true");
+        if (showAllBiz && isAdmin) params.set("allBusinesses", "true");
+        const res = await apiFetch<PaginatedResponse<Customer>>(
+          `/customers?${params.toString()}`,
+        );
+        setCustomers(res.data);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [isAdmin],
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void loadCustomers(search, withDebt);
+      void loadCustomers(search, withDebt, allBusinesses);
     }, 200);
     return () => clearTimeout(timer);
-  }, [search, withDebt, loadCustomers]);
+  }, [search, withDebt, allBusinesses, loadCustomers]);
 
   const openModal = (customer: Customer | null) => {
     setModalCustomer(customer);
@@ -152,7 +157,7 @@ export default function ClientesPage() {
         });
       }
       setModalCustomer(undefined);
-      void loadCustomers(search, withDebt);
+      void loadCustomers(search, withDebt, allBusinesses);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Error guardando cliente",
@@ -161,6 +166,16 @@ export default function ClientesPage() {
       setSaving(false);
     }
   };
+
+  const totalCustomersCount = customers.filter((c) => !c.isGenericFinal).length;
+  const debtorsCount = customers.filter(
+    (c) => Number(c.currentBalance) > 0,
+  ).length;
+  const totalDebt = customers.reduce(
+    (sum, c) =>
+      Number(c.currentBalance) > 0 ? sum + Number(c.currentBalance) : sum,
+    0,
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
@@ -182,6 +197,34 @@ export default function ClientesPage() {
           <Plus className="h-4 w-4" />
           Nuevo cliente
         </button>
+      </div>
+
+      {/* Resumen de Clientes y Cuentas Corrientes */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-zinc-200 bg-white p-4">
+          <p className="text-xs font-bold uppercase text-zinc-600">
+            Clientes registrados
+          </p>
+          <p className="mt-1.5 text-2xl font-extrabold text-zinc-950">
+            {totalCustomersCount}
+          </p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white p-4">
+          <p className="text-xs font-bold uppercase text-zinc-600">
+            Con saldo deudor
+          </p>
+          <p className="mt-1.5 text-2xl font-extrabold text-amber-800">
+            {debtorsCount}
+          </p>
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-white p-4">
+          <p className="text-xs font-bold uppercase text-zinc-600">
+            Total a cobrar (Cta. Cte.)
+          </p>
+          <p className="mt-1.5 text-2xl font-extrabold text-red-700">
+            {formatARS(totalDebt)}
+          </p>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3">
@@ -206,6 +249,23 @@ export default function ClientesPage() {
           <Wallet className="h-3.5 w-3.5" />
           Solo con saldo deudor
         </button>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setAllBusinesses((prev) => !prev)}
+            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+              allBusinesses
+                ? "border-slate-900 bg-slate-900 text-amber-300"
+                : "border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50"
+            }`}
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            {allBusinesses
+              ? "Viendo todos los comercios"
+              : "Ver todos los comercios"}
+          </button>
+        )}
       </div>
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
@@ -239,9 +299,17 @@ export default function ClientesPage() {
                 return (
                   <tr key={c.id} className="hover:bg-zinc-50">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-zinc-900">
-                        {c.businessName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium text-zinc-900">
+                          {c.businessName}
+                        </p>
+                        {allBusinesses && c.business && (
+                          <span className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                            <Building2 className="h-3 w-3" />
+                            {c.business.name}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-zinc-500">
                         {c.fiscalAddress ?? "Sin domicilio cargado"}
                       </p>
@@ -277,6 +345,11 @@ export default function ClientesPage() {
                         {!c.isGenericFinal && (
                           <Link
                             href={`/clientes/${c.id}`}
+                            onClick={() => {
+                              if (isAdmin && c.businessId) {
+                                switchBusiness(c.businessId);
+                              }
+                            }}
                             className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                           >
                             Cta. Cte.

@@ -36,6 +36,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         username: true,
         fullName: true,
         role: true,
+        businessId: true,
+        business: { select: { id: true, code: true, name: true } },
         isActive: true,
       },
     });
@@ -50,6 +52,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       username: user.username,
       fullName: user.fullName,
       role: user.role,
-    };
+      businessId: user.businessId,
+      business: user.business,
+    } as AuthenticatedUser;
   }
 }

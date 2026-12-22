@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { DocumentTemplatesService } from '../document-templates/document-templates.service.js';
 import { FiscalConfigService } from '../fiscal-config/fiscal-config.service.js';
 import { DocumentQueryDto } from './dto/document-query.dto.js';
 import { DocumentPdfService } from './services/document-pdf.service.js';
@@ -10,10 +12,13 @@ export class DocumentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly fiscalConfigService: FiscalConfigService,
+    private readonly documentTemplatesService: DocumentTemplatesService,
     private readonly documentPdfService: DocumentPdfService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   async findAll(query: DocumentQueryDto) {
+    const businessId = this.tenantContext.getBusinessId();
     const page = query.page ?? 1;
     const limit = query.limit ?? 25;
     const skip = (page - 1) * limit;
@@ -21,6 +26,7 @@ export class DocumentsService {
     const numericQ = q && /^\d+$/.test(q) ? Number(q) : null;
 
     const where: Prisma.DocumentWhereInput = {
+      businessId,
       type: query.type || undefined,
       status: query.status || undefined,
       customerId: query.customerId || undefined,
@@ -127,9 +133,12 @@ export class DocumentsService {
       this.fiscalConfigService.getConfig(),
     ]);
 
-    const qrDataUrl = document.arcaAuth?.qrUrl
-      ? await this.documentPdfService.generateQrDataUrl(document.arcaAuth.qrUrl)
-      : null;
+    const [template, qrDataUrl] = await Promise.all([
+      this.documentTemplatesService.findForDocumentType(document.type),
+      document.arcaAuth?.qrUrl
+        ? this.documentPdfService.generateQrDataUrl(document.arcaAuth.qrUrl)
+        : Promise.resolve(null),
+    ]);
 
     return {
       emitter: {
@@ -142,6 +151,7 @@ export class DocumentsService {
         fiscalAddress: fiscalConfig.fiscalAddress,
       },
       document,
+      template,
       qrDataUrl,
     };
   }

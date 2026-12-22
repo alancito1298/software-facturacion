@@ -4,6 +4,30 @@ import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { DOCUMENT_TYPE_TO_CBTE_TIPO } from '../../arca/mappers/arca-fiscal.mapper.js';
 
+export interface PrintableDocumentTemplate {
+  customTitle?: string | null;
+  headerSubtitle?: string | null;
+  logoDataUrl?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  primaryColor?: string | null;
+  accentColor?: string | null;
+  showLogo?: boolean;
+  showTradeName?: boolean;
+  showSku?: boolean;
+  showUnitPrice?: boolean;
+  showIvaBreakdown?: boolean;
+  showPaymentMethods?: boolean;
+  showNotes?: boolean;
+  showCustomerAddress?: boolean;
+  showSignatureLine?: boolean;
+  validityDays?: number | null;
+  termsText?: string | null;
+  footerText?: string | null;
+  defaultFormat?: string | null;
+}
+
 export interface PrintableDocumentPayload {
   emitter: {
     cuit: string;
@@ -14,6 +38,7 @@ export interface PrintableDocumentPayload {
     activityStartDate: Date | string | null;
     fiscalAddress: string;
   };
+  template?: PrintableDocumentTemplate | null;
   document: {
     id: string;
     type: DocumentType;
@@ -72,10 +97,37 @@ export class DocumentPdfService {
     });
   }
 
+  private decodeLogoBuffer(logoDataUrl?: string | null): Buffer | null {
+    if (!logoDataUrl) return null;
+    const match = logoDataUrl.match(
+      /^data:image\/(png|jpeg|jpg);base64,([A-Za-z0-9+/=]+)$/i,
+    );
+    if (!match) return null;
+    try {
+      return Buffer.from(match[2], 'base64');
+    } catch {
+      return null;
+    }
+  }
+
   async renderA4Pdf(data: PrintableDocumentPayload): Promise<Buffer> {
     const qrBuffer = data.document.arcaAuth?.qrUrl
       ? await this.generateQrPngBuffer(data.document.arcaAuth.qrUrl)
       : null;
+
+    const tpl = data.template ?? {};
+    const primaryColor = tpl.primaryColor || '#18181b';
+    const accentColor = tpl.accentColor || '#f59e0b';
+    const showLogo = tpl.showLogo !== false;
+    const showTradeName = tpl.showTradeName !== false;
+    const showSku = tpl.showSku !== false;
+    const showUnitPrice = tpl.showUnitPrice !== false;
+    const showIvaBreakdown = tpl.showIvaBreakdown !== false;
+    const showPaymentMethods = tpl.showPaymentMethods !== false;
+    const showNotes = tpl.showNotes !== false;
+    const showCustomerAddress = tpl.showCustomerAddress !== false;
+    const showSignatureLine = Boolean(tpl.showSignatureLine);
+    const logoBuffer = showLogo ? this.decodeLogoBuffer(tpl.logoDataUrl) : null;
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 36 });
@@ -87,66 +139,107 @@ export class DocumentPdfService {
       const pageWidth = doc.page.width - 72;
       const startX = 36;
       const headerTop = 36;
-      const headerHeight = 108;
+      const headerHeight = 122;
+
+      // Franja superior de acento
+      doc.rect(startX, headerTop, pageWidth, 4).fill(accentColor);
 
       // Marco encabezado fiscal
-      doc.rect(startX, headerTop, pageWidth, headerHeight).stroke('#27272a');
       doc
-        .moveTo(startX + pageWidth / 2, headerTop + 44)
+        .lineWidth(1.2)
+        .rect(startX, headerTop, pageWidth, headerHeight)
+        .stroke(primaryColor);
+      doc
+        .moveTo(startX + pageWidth / 2, headerTop + 48)
         .lineTo(startX + pageWidth / 2, headerTop + headerHeight)
-        .stroke('#27272a');
+        .stroke(primaryColor);
 
       // Recuadro central Letra + Código ARCA
       const letterBoxW = 48;
       const letterBoxX = startX + (pageWidth - letterBoxW) / 2;
       doc
-        .rect(letterBoxX, headerTop, letterBoxW, 44)
-        .fillAndStroke('#18181b', '#18181b');
+        .rect(letterBoxX, headerTop + 4, letterBoxW, 44)
+        .fillAndStroke(primaryColor, primaryColor);
 
-      const { letter, codeLabel, title } = this.describeDocumentType(
-        data.document.type,
-      );
+      const { letter, codeLabel, title: defaultTitle } =
+        this.describeDocumentType(data.document.type);
+      const displayTitle = tpl.customTitle?.trim() || defaultTitle;
+
       doc
         .fillColor('#ffffff')
         .font('Helvetica-Bold')
         .fontSize(22)
-        .text(letter, letterBoxX, headerTop + 7, {
+        .text(letter, letterBoxX, headerTop + 10, {
           width: letterBoxW,
           align: 'center',
         });
       doc
         .fontSize(7)
         .font('Helvetica')
-        .text(codeLabel, letterBoxX, headerTop + 31, {
+        .text(codeLabel, letterBoxX, headerTop + 34, {
           width: letterBoxW,
           align: 'center',
         });
 
-      // Columna izquierda: Emisor
+      // Columna izquierda: Logo + Emisor
       doc.fillColor('#09090b');
-      const leftWidth = pageWidth / 2 - 34;
+      let leftTextX = startX + 10;
+      let leftWidth = pageWidth / 2 - 36;
+      if (logoBuffer) {
+        try {
+          doc.image(logoBuffer, startX + 10, headerTop + 12, {
+            fit: [44, 44],
+          });
+          leftTextX = startX + 60;
+          leftWidth = pageWidth / 2 - 86;
+        } catch {
+          // Si el logo falla al decodificar en pdfkit, continuar sin imagen
+        }
+      }
+
+      const emitterDisplayName = showTradeName
+        ? data.emitter.tradeName || data.emitter.businessName
+        : data.emitter.businessName;
+
       doc
         .font('Helvetica-Bold')
-        .fontSize(13)
-        .text(
-          data.emitter.tradeName || data.emitter.businessName,
-          startX + 10,
-          headerTop + 10,
-          { width: leftWidth },
-        );
+        .fontSize(12.5)
+        .fillColor(primaryColor)
+        .text(emitterDisplayName, leftTextX, headerTop + 12, {
+          width: leftWidth,
+        });
+
+      let leftY = doc.y + 2;
+      if (tpl.headerSubtitle) {
+        doc
+          .font('Helvetica')
+          .fontSize(8)
+          .fillColor('#52525b')
+          .text(tpl.headerSubtitle, leftTextX, leftY, { width: leftWidth });
+        leftY = doc.y + 2;
+      }
+
       doc
         .font('Helvetica')
-        .fontSize(8.5)
-        .text(`Razón Social: ${data.emitter.businessName}`, startX + 10, headerTop + 32, {
-          width: leftWidth,
+        .fontSize(8)
+        .fillColor('#09090b')
+        .text(`Razón Social: ${data.emitter.businessName}`, startX + 10, Math.max(leftY, headerTop + 60), {
+          width: pageWidth / 2 - 36,
         })
         .text(`Domicilio: ${data.emitter.fiscalAddress || '—'}`, {
-          width: leftWidth,
+          width: pageWidth / 2 - 36,
         })
-        .text(
-          `Cond. IVA: ${data.emitter.ivaCondition.replace(/_/g, ' ')}`,
-          { width: leftWidth },
-        );
+        .text(`Cond. IVA: ${data.emitter.ivaCondition.replace(/_/g, ' ')}`, {
+          width: pageWidth / 2 - 36,
+        });
+
+      const contactParts = [tpl.phone, tpl.email, tpl.website].filter(Boolean);
+      if (contactParts.length > 0) {
+        doc
+          .fontSize(7.5)
+          .fillColor('#52525b')
+          .text(contactParts.join(' · '), { width: pageWidth / 2 - 36 });
+      }
 
       // Columna derecha: Comprobante + Datos Fiscales
       const rightX = startX + pageWidth / 2 + 30;
@@ -156,13 +249,15 @@ export class DocumentPdfService {
         data.document.number,
       );
       doc
+        .fillColor(primaryColor)
         .font('Helvetica-Bold')
-        .fontSize(12)
-        .text(title, rightX, headerTop + 10, { width: rightWidth });
+        .fontSize(11.5)
+        .text(displayTitle, rightX, headerTop + 12, { width: rightWidth });
       doc
+        .fillColor('#09090b')
         .font('Helvetica-Bold')
         .fontSize(10)
-        .text(`N° ${formattedNumber}`, rightX, headerTop + 28, {
+        .text(`N° ${formattedNumber}`, rightX, doc.y + 2, {
           width: rightWidth,
         });
       doc
@@ -171,7 +266,7 @@ export class DocumentPdfService {
         .text(
           `Fecha emisión: ${this.formatDate(data.document.issueDate)}`,
           rightX,
-          headerTop + 46,
+          doc.y + 4,
           { width: rightWidth },
         )
         .text(`CUIT: ${this.formatCuit(data.emitter.cuit)}`, {
@@ -189,10 +284,25 @@ export class DocumentPdfService {
           { width: rightWidth },
         );
 
+      if (tpl.validityDays && tpl.validityDays > 0) {
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8)
+          .fillColor(primaryColor)
+          .text(`Validez del comprobante: ${tpl.validityDays} días`, {
+            width: rightWidth,
+          });
+      }
+
       // Recuadro Cliente
       const customerTop = headerTop + headerHeight + 10;
-      doc.rect(startX, customerTop, pageWidth, 54).stroke('#d4d4d8');
+      const customerHeight = showCustomerAddress ? 52 : 38;
       doc
+        .lineWidth(0.8)
+        .rect(startX, customerTop, pageWidth, customerHeight)
+        .stroke('#a1a1aa');
+      doc
+        .fillColor('#09090b')
         .font('Helvetica-Bold')
         .fontSize(9)
         .text(`Cliente: ${data.document.customerName}`, startX + 10, customerTop + 8);
@@ -206,43 +316,60 @@ export class DocumentPdfService {
               : `${data.document.customerDocType} ${this.formatCuit(data.document.customerDocNum)}`
           }   |   Cond. IVA: ${data.document.customerIvaCond.replace(/_/g, ' ')}`,
           startX + 10,
-          customerTop + 23,
-        )
-        .text(
+          customerTop + 22,
+        );
+      if (showCustomerAddress) {
+        doc.text(
           `Domicilio: ${data.document.customerAddress || '—'}`,
           startX + 10,
-          customerTop + 37,
+          customerTop + 36,
         );
+      }
 
       // Tabla de ítems
-      let y = customerTop + 68;
-      doc.rect(startX, y, pageWidth, 20).fill('#f4f4f5');
-      doc.fillColor('#18181b').font('Helvetica-Bold').fontSize(8.5);
-      doc.text('SKU', startX + 6, y + 6, { width: 65 });
-      doc.text('Descripción', startX + 74, y + 6, { width: 225 });
-      doc.text('Cant.', startX + 302, y + 6, { width: 40, align: 'right' });
-      doc.text('P. Unit.', startX + 346, y + 6, { width: 80, align: 'right' });
-      doc.text('Subtotal', startX + 430, y + 6, { width: 88, align: 'right' });
+      let y = customerTop + customerHeight + 12;
+      doc.rect(startX, y, pageWidth, 20).fill(primaryColor);
+      doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8.5);
+      if (showSku) {
+        doc.text('SKU', startX + 6, y + 6, { width: 65 });
+      }
+      const descX = showSku ? startX + 74 : startX + 8;
+      const descW =
+        (showSku ? 225 : 291) + (showUnitPrice ? 0 : 80);
+      doc.text('Descripción', descX, y + 6, { width: descW });
+      const qtyX = descX + descW + 4;
+      doc.text('Cant.', qtyX, y + 6, { width: 40, align: 'right' });
+      if (showUnitPrice) {
+        doc.text('P. Unit.', qtyX + 44, y + 6, { width: 80, align: 'right' });
+      }
+      doc.text('Subtotal', startX + pageWidth - 94, y + 6, {
+        width: 88,
+        align: 'right',
+      });
 
       y += 24;
       doc.font('Helvetica').fontSize(8.5).fillColor('#09090b');
 
       for (const item of data.document.items) {
-        if (y > 670) {
+        if (y > 650) {
           doc.addPage();
           y = 40;
         }
-        doc.text(item.skuSnapshot, startX + 6, y, { width: 65 });
-        doc.text(item.nameSnapshot, startX + 74, y, { width: 225 });
-        doc.text(String(item.quantity), startX + 302, y, {
+        if (showSku) {
+          doc.text(item.skuSnapshot, startX + 6, y, { width: 65 });
+        }
+        doc.text(item.nameSnapshot, descX, y, { width: descW });
+        doc.text(String(item.quantity), qtyX, y, {
           width: 40,
           align: 'right',
         });
-        doc.text(this.formatARS(item.unitPrice), startX + 346, y, {
-          width: 80,
-          align: 'right',
-        });
-        doc.text(this.formatARS(item.lineTotal), startX + 430, y, {
+        if (showUnitPrice) {
+          doc.text(this.formatARS(item.unitPrice), qtyX + 44, y, {
+            width: 80,
+            align: 'right',
+          });
+        }
+        doc.text(this.formatARS(item.lineTotal), startX + pageWidth - 94, y, {
           width: 88,
           align: 'right',
         });
@@ -254,41 +381,70 @@ export class DocumentPdfService {
       }
 
       // Totales
-      const totalsTop = Math.max(y + 14, 595);
-      doc.rect(startX + 300, totalsTop, pageWidth - 300, 70).stroke('#d4d4d8');
-      doc.font('Helvetica').fontSize(9);
+      const totalsTop = Math.max(y + 12, 565);
+      doc
+        .lineWidth(1)
+        .rect(startX + 300, totalsTop, pageWidth - 300, 72)
+        .stroke(primaryColor);
+      doc.font('Helvetica').fontSize(9).fillColor('#09090b');
 
-      if (Number(data.document.ivaTotal) > 0) {
+      if (showIvaBreakdown && Number(data.document.ivaTotal) > 0) {
         doc.text('Subtotal Neto:', startX + 310, totalsTop + 10);
-        doc.text(this.formatARS(data.document.subtotalNet), startX + 410, totalsTop + 10, {
-          width: 102,
-          align: 'right',
-        });
+        doc.text(
+          this.formatARS(data.document.subtotalNet),
+          startX + 410,
+          totalsTop + 10,
+          { width: 102, align: 'right' },
+        );
         doc.text('IVA:', startX + 310, totalsTop + 26);
-        doc.text(this.formatARS(data.document.ivaTotal), startX + 410, totalsTop + 26, {
-          width: 102,
-          align: 'right',
-        });
+        doc.text(
+          this.formatARS(data.document.ivaTotal),
+          startX + 410,
+          totalsTop + 26,
+          { width: 102, align: 'right' },
+        );
       }
 
-      doc.font('Helvetica-Bold').fontSize(12);
-      doc.text('TOTAL:', startX + 310, totalsTop + 44);
-      doc.text(this.formatARS(data.document.totalAmount), startX + 400, totalsTop + 44, {
-        width: 112,
-        align: 'right',
-      });
+      doc.font('Helvetica-Bold').fontSize(12).fillColor(primaryColor);
+      doc.text('TOTAL:', startX + 310, totalsTop + 46);
+      doc.text(
+        this.formatARS(data.document.totalAmount),
+        startX + 400,
+        totalsTop + 46,
+        { width: 112, align: 'right' },
+      );
 
-      // Medios de pago + leyenda Ley 27.618 (RI -> Monotributista Factura A)
-      doc.font('Helvetica').fontSize(8).fillColor('#52525b');
-      if (data.document.payments.length > 0) {
+      // Bloque izquierdo junto a totales: Medios de pago, Notas, Condiciones
+      let leftMetaY = totalsTop + 6;
+      doc.font('Helvetica').fontSize(8).fillColor('#3f3f46');
+
+      if (showPaymentMethods && data.document.payments.length > 0) {
         doc.text(
           `Medios de pago: ${data.document.payments
-            .map((p) => `${p.method.replace(/_/g, ' ')} (${this.formatARS(p.amount)})`)
+            .map(
+              (p) =>
+                `${p.method.replace(/_/g, ' ')} (${this.formatARS(p.amount)})`,
+            )
             .join(' + ')}`,
           startX,
-          totalsTop + 10,
+          leftMetaY,
           { width: 285 },
         );
+        leftMetaY = doc.y + 4;
+      }
+
+      if (showNotes && data.document.notes) {
+        doc.text(`Observaciones: ${data.document.notes}`, startX, leftMetaY, {
+          width: 285,
+        });
+        leftMetaY = doc.y + 4;
+      }
+
+      if (tpl.termsText) {
+        doc.fontSize(7.5).text(tpl.termsText, startX, leftMetaY, {
+          width: 285,
+        });
+        leftMetaY = doc.y + 4;
       }
 
       if (
@@ -300,17 +456,45 @@ export class DocumentPdfService {
           .text(
             'El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de la Ley N° 27.618.',
             startX,
-            totalsTop + 34,
+            leftMetaY,
             { width: 285 },
           );
       }
 
-      // Pie fiscal ARCA con QR oficial embebido
+      // Línea de firma opcional (ideal Remitos)
+      if (showSignatureLine) {
+        const sigY = totalsTop + 92;
+        doc
+          .moveTo(startX, sigY)
+          .lineTo(startX + 165, sigY)
+          .stroke('#71717a');
+        doc
+          .moveTo(startX + 185, sigY)
+          .lineTo(startX + 350, sigY)
+          .stroke('#71717a');
+        doc
+          .moveTo(startX + 370, sigY)
+          .lineTo(startX + pageWidth, sigY)
+          .stroke('#71717a');
+        doc
+          .font('Helvetica')
+          .fontSize(7.5)
+          .fillColor('#52525b')
+          .text('Firma conforme', startX, sigY + 4, { width: 165, align: 'center' })
+          .text('Aclaración', startX + 185, sigY + 4, { width: 165, align: 'center' })
+          .text('DNI / Fecha', startX + 370, sigY + 4, {
+            width: pageWidth - 370,
+            align: 'center',
+          });
+      }
+
+      // Pie fiscal ARCA con QR oficial embebido + pie personalizado
       const footerTop = 690;
       doc
+        .lineWidth(1.2)
         .moveTo(startX, footerTop)
         .lineTo(startX + pageWidth, footerTop)
-        .stroke('#27272a');
+        .stroke(primaryColor);
 
       if (qrBuffer) {
         doc.image(qrBuffer, startX, footerTop + 8, { width: 88, height: 88 });
@@ -322,11 +506,11 @@ export class DocumentPdfService {
         doc
           .font('Helvetica-Bold')
           .fontSize(10)
-          .text('Comprobante Autorizado por ARCA', caeX, footerTop + 14);
+          .text('Comprobante Autorizado por ARCA', caeX, footerTop + 12);
         doc
           .font('Helvetica')
           .fontSize(9)
-          .text(`CAE N°: ${data.document.arcaAuth.cae}`, caeX, footerTop + 32)
+          .text(`CAE N°: ${data.document.arcaAuth.cae}`, caeX, footerTop + 28)
           .text(
             `Fecha Vto. CAE: ${
               data.document.arcaAuth.caeExpirationDate
@@ -334,14 +518,14 @@ export class DocumentPdfService {
                 : '—'
             }`,
             caeX,
-            footerTop + 47,
+            footerTop + 43,
           )
           .fontSize(7.5)
           .fillColor('#52525b')
           .text(
             `Ambiente: ${data.document.arcaAuth.environment} · Verificá este comprobante escaneando el código QR.`,
             caeX,
-            footerTop + 66,
+            footerTop + 60,
           );
       } else {
         doc
@@ -351,8 +535,18 @@ export class DocumentPdfService {
           .text(
             'Documento no válido como factura fiscal ARCA.',
             caeX,
-            footerTop + 18,
+            footerTop + 14,
           );
+      }
+
+      if (tpl.footerText) {
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8)
+          .fillColor(primaryColor)
+          .text(tpl.footerText, caeX, footerTop + 76, {
+            width: pageWidth - (caeX - startX),
+          });
       }
 
       doc.end();
@@ -367,12 +561,27 @@ export class DocumentPdfService {
       ? await this.generateQrPngBuffer(data.document.arcaAuth.qrUrl)
       : null;
 
+    const tpl = data.template ?? {};
+    const showLogo = tpl.showLogo !== false;
+    const showTradeName = tpl.showTradeName !== false;
+    const showSku = tpl.showSku !== false;
+    const showPaymentMethods = tpl.showPaymentMethods !== false;
+    const showNotes = tpl.showNotes !== false;
+    const showSignatureLine = Boolean(tpl.showSignatureLine);
+    const logoBuffer = showLogo ? this.decodeLogoBuffer(tpl.logoDataUrl) : null;
+
     const widthPt = Math.round(widthMm * MM_TO_PT);
     const margin = widthMm === 58 ? 10 : 12;
     const contentWidth = widthPt - margin * 2;
     const estimatedHeight = Math.max(
-      340,
-      280 + data.document.items.length * 24 + (qrBuffer ? 120 : 20),
+      360,
+      320 +
+        data.document.items.length * 26 +
+        (logoBuffer ? 46 : 0) +
+        (qrBuffer ? 120 : 20) +
+        (tpl.termsText ? 36 : 0) +
+        (tpl.footerText ? 28 : 0) +
+        (showSignatureLine ? 45 : 0),
     );
 
     return new Promise<Buffer>((resolve, reject) => {
@@ -385,19 +594,46 @@ export class DocumentPdfService {
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 
-      const { title, codeLabel } = this.describeDocumentType(data.document.type);
+      const { title: defaultTitle, codeLabel } = this.describeDocumentType(
+        data.document.type,
+      );
+      const displayTitle = tpl.customTitle?.trim() || defaultTitle;
       const formattedNumber = this.formatDocNumber(
         data.document.pointOfSale,
         data.document.number,
       );
 
+      if (logoBuffer) {
+        try {
+          const logoSize = widthMm === 58 ? 34 : 42;
+          doc.image(logoBuffer, (widthPt - logoSize) / 2, doc.y, {
+            fit: [logoSize, logoSize],
+          });
+          doc.y += logoSize + 4;
+        } catch {
+          // continuar sin logo
+        }
+      }
+
+      const emitterName = showTradeName
+        ? data.emitter.tradeName || data.emitter.businessName
+        : data.emitter.businessName;
+
       doc
         .font('Helvetica-Bold')
         .fontSize(widthMm === 58 ? 9 : 11)
-        .text(data.emitter.tradeName || data.emitter.businessName, {
+        .text(emitterName, {
           width: contentWidth,
           align: 'center',
         });
+
+      if (tpl.headerSubtitle) {
+        doc
+          .font('Helvetica')
+          .fontSize(7)
+          .text(tpl.headerSubtitle, { width: contentWidth, align: 'center' });
+      }
+
       doc
         .font('Helvetica')
         .fontSize(7.5)
@@ -415,11 +651,22 @@ export class DocumentPdfService {
           align: 'center',
         });
 
+      const contactParts = [tpl.phone, tpl.email, tpl.website].filter(Boolean);
+      if (contactParts.length > 0) {
+        doc.fontSize(7).text(contactParts.join(' · '), {
+          width: contentWidth,
+          align: 'center',
+        });
+      }
+
       doc.moveDown(0.5);
       doc
         .font('Helvetica-Bold')
         .fontSize(8.5)
-        .text(`${title} (${codeLabel})`, { width: contentWidth, align: 'center' })
+        .text(`${displayTitle} (${codeLabel})`, {
+          width: contentWidth,
+          align: 'center',
+        })
         .text(`N° ${formattedNumber}`, { width: contentWidth, align: 'center' });
       doc
         .font('Helvetica')
@@ -428,6 +675,13 @@ export class DocumentPdfService {
           width: contentWidth,
           align: 'center',
         });
+
+      if (tpl.validityDays && tpl.validityDays > 0) {
+        doc.text(`Validez: ${tpl.validityDays} días`, {
+          width: contentWidth,
+          align: 'center',
+        });
+      }
 
       doc.moveDown(0.4);
       doc.text(`Cliente: ${data.document.customerName}`, { width: contentWidth });
@@ -443,7 +697,10 @@ export class DocumentPdfService {
         doc
           .font('Helvetica-Bold')
           .fontSize(7.5)
-          .text(item.nameSnapshot, { width: contentWidth });
+          .text(
+            showSku ? `[${item.skuSnapshot}] ${item.nameSnapshot}` : item.nameSnapshot,
+            { width: contentWidth },
+          );
         doc
           .font('Helvetica')
           .fontSize(7.5)
@@ -462,7 +719,7 @@ export class DocumentPdfService {
           align: 'right',
         });
 
-      if (data.document.payments.length > 0) {
+      if (showPaymentMethods && data.document.payments.length > 0) {
         doc
           .moveDown(0.3)
           .font('Helvetica')
@@ -473,6 +730,14 @@ export class DocumentPdfService {
               .join(' + ')}`,
             { width: contentWidth },
           );
+      }
+
+      if (showNotes && data.document.notes) {
+        doc
+          .moveDown(0.3)
+          .font('Helvetica')
+          .fontSize(7)
+          .text(`Obs: ${data.document.notes}`, { width: contentWidth });
       }
 
       if (data.document.arcaAuth?.cae) {
@@ -498,7 +763,39 @@ export class DocumentPdfService {
           const qrX = (widthPt - qrSize) / 2;
           doc.moveDown(0.3);
           doc.image(qrBuffer, qrX, doc.y, { width: qrSize, height: qrSize });
+          doc.y += qrSize + 4;
         }
+      }
+
+      if (showSignatureLine) {
+        doc.moveDown(1.2);
+        doc
+          .font('Helvetica')
+          .fontSize(7)
+          .text('___________________________', {
+            width: contentWidth,
+            align: 'center',
+          })
+          .text('Firma / Aclaración / DNI', {
+            width: contentWidth,
+            align: 'center',
+          });
+      }
+
+      if (tpl.termsText) {
+        doc
+          .moveDown(0.4)
+          .font('Helvetica')
+          .fontSize(6.8)
+          .text(tpl.termsText, { width: contentWidth, align: 'center' });
+      }
+
+      if (tpl.footerText) {
+        doc
+          .moveDown(0.4)
+          .font('Helvetica-Bold')
+          .fontSize(7.5)
+          .text(tpl.footerText, { width: contentWidth, align: 'center' });
       }
 
       doc.end();

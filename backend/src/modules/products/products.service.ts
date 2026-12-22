@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, StockMovementType } from '@prisma/client';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
@@ -20,24 +21,46 @@ export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   async findAll(query: ProductQueryDto) {
+    const businessId = this.tenantContext.getBusinessId();
     const page = query.page ?? 1;
     const limit = query.limit ?? 25;
     const skip = (page - 1) * limit;
 
+    const tokens = query.q
+      ? query.q
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+      : [];
+
     const where: Prisma.ProductWhereInput = {
+      businessId,
       isActive: query.onlyActive !== false ? true : undefined,
       categoryId: query.categoryId || undefined,
-      OR: query.q
-        ? [
-            { barcode: { equals: query.q.trim() } },
-            { sku: { contains: query.q.trim(), mode: 'insensitive' } },
-            { name: { contains: query.q.trim(), mode: 'insensitive' } },
-            { brand: { contains: query.q.trim(), mode: 'insensitive' } },
-          ]
+      suppliers: query.supplierId
+        ? { some: { supplierId: query.supplierId } }
         : undefined,
+      AND:
+        tokens.length > 0
+          ? tokens.map((token) => ({
+              OR: [
+                { barcode: { contains: token, mode: 'insensitive' } },
+                { sku: { contains: token, mode: 'insensitive' } },
+                { name: { contains: token, mode: 'insensitive' } },
+                { brand: { contains: token, mode: 'insensitive' } },
+                { description: { contains: token, mode: 'insensitive' } },
+                {
+                  category: {
+                    name: { contains: token, mode: 'insensitive' },
+                  },
+                },
+              ],
+            }))
+          : undefined,
     };
 
     const [items, total] = await Promise.all([
@@ -93,9 +116,11 @@ export class ProductsService {
   }
 
   async findByCode(code: string) {
+    const businessId = this.tenantContext.getBusinessId();
     const trimmed = code.trim();
     const product = await this.prisma.product.findFirst({
       where: {
+        businessId,
         isActive: true,
         OR: [
           { barcode: trimmed },
@@ -244,6 +269,7 @@ export class ProductsService {
   }
 
   async create(dto: CreateProductDto, userId: string) {
+    const businessId = this.tenantContext.getBusinessId();
     const marginPercent =
       dto.marginPercent ??
       (dto.costPrice > 0
@@ -252,11 +278,12 @@ export class ProductsService {
 
     const created = await this.prisma.$transaction(async (tx) => {
       const defaultWarehouse = await tx.warehouse.findFirst({
-        where: { isDefault: true, isActive: true },
+        where: { businessId, isDefault: true, isActive: true },
       });
 
       const product = await tx.product.create({
         data: {
+          businessId,
           sku: dto.sku.trim().toUpperCase(),
           barcode: dto.barcode?.trim() || null,
           name: dto.name.trim(),
@@ -295,6 +322,18 @@ export class ProductsService {
             },
           });
         }
+      }
+
+      if (dto.supplierId) {
+        await tx.productSupplier.create({
+          data: {
+            productId: product.id,
+            supplierId: dto.supplierId,
+            supplierSku: dto.supplierSku?.trim() || null,
+            costPrice: dto.costPrice,
+            isPrimary: true,
+          },
+        });
       }
 
       return product;
@@ -558,15 +597,17 @@ export class ProductsService {
   }
 
   listCategories() {
+    const businessId = this.tenantContext.getBusinessId();
     return this.prisma.category.findMany({
-      where: { isActive: true },
+      where: { businessId, isActive: true },
       orderBy: { name: 'asc' },
     });
   }
 
   async createCategory(name: string) {
+    const businessId = this.tenantContext.getBusinessId();
     return this.prisma.category.create({
-      data: { name: name.trim() },
+      data: { businessId, name: name.trim() },
     });
   }
 

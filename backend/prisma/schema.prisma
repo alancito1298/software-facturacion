@@ -102,6 +102,51 @@ enum CurrentAccountMovementType {
   ADJUSTMENT
 }
 
+enum DocumentTemplateKind {
+  FACTURA
+  REMITO
+  PRESUPUESTO
+}
+
+enum DailyReportStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  INCOME
+  EXPENSE
+}
+
+// ==========================================
+// 0. COMERCIOS (MULTI-TENANT)
+// ==========================================
+
+model Business {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String
+  cuit      String?  @db.VarChar(11)
+  address   String?
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users             User[]
+  fiscalConfigs     FiscalConfig[]
+  documentSequences DocumentSequence[]
+  categories        Category[]
+  products          Product[]
+  suppliers         Supplier[]
+  warehouses        Warehouse[]
+  customers         Customer[]
+  customerPayments  CustomerPayment[]
+  documents         Document[]
+  documentTemplates DocumentTemplate[]
+  dailyReports      DailyReport[]
+}
+
 // ==========================================
 // 1. USUARIOS, AUTH Y AUDITORÍA
 // ==========================================
@@ -113,10 +158,12 @@ model User {
   fullName     String
   passwordHash String
   role         UserRole @default(VENDEDOR)
+  businessId   String?
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  business              Business?                @relation(fields: [businessId], references: [id], onDelete: SetNull)
   refreshTokens         RefreshToken[]
   priceChanges          ProductPriceHistory[]
   stockMovements        StockMovement[]
@@ -124,6 +171,9 @@ model User {
   customerPayments      CustomerPayment[]
   currentAccountEntries CurrentAccountMovement[]
   auditLogs             AuditLog[]
+  cashMovements         CashMovement[]
+
+  @@index([businessId])
 }
 
 model RefreshToken {
@@ -162,6 +212,7 @@ model AuditLog {
 
 model FiscalConfig {
   id                 String              @id @default(uuid())
+  businessId         String?
   name               String              @default("Perfil Principal")
   isActive           Boolean             @default(false)
   cuit               String              @db.VarChar(11)
@@ -184,7 +235,10 @@ model FiscalConfig {
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
   @@index([isActive])
+  @@index([businessId, isActive])
 }
 
 model ArcaAuthToken {
@@ -203,12 +257,15 @@ model ArcaAuthToken {
 
 model DocumentSequence {
   id          String       @id @default(uuid())
+  businessId  String?
   pointOfSale Int
   type        DocumentType
   lastNumber  Int          @default(0)
   updatedAt   DateTime     @updatedAt
 
-  @@unique([pointOfSale, type])
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, pointOfSale, type])
 }
 
 // ==========================================
@@ -216,17 +273,24 @@ model DocumentSequence {
 // ==========================================
 
 model Category {
-  id        String    @id @default(uuid())
-  name      String    @unique
-  isActive  Boolean   @default(true)
-  products  Product[]
-  createdAt DateTime  @default(now())
+  id         String    @id @default(uuid())
+  businessId String?
+  name       String
+  isActive   Boolean   @default(true)
+  products   Product[]
+  createdAt  DateTime  @default(now())
+
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, name])
+  @@index([businessId])
 }
 
 model Product {
   id            String        @id @default(uuid())
-  sku           String        @unique
-  barcode       String?       @unique
+  businessId    String?
+  sku           String
+  barcode       String?
   name          String
   description   String?
   brand         String?
@@ -241,6 +305,7 @@ model Product {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
+  business        Business?             @relation(fields: [businessId], references: [id], onDelete: Cascade)
   category        Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   suppliers       ProductSupplier[]
   priceHistory    ProductPriceHistory[]
@@ -250,23 +315,31 @@ model Product {
   equivalentsFrom ProductEquivalence[]  @relation("EquivalenceSource")
   equivalentsTo   ProductEquivalence[]  @relation("EquivalenceTarget")
 
+  @@unique([businessId, sku])
+  @@unique([businessId, barcode])
+  @@index([businessId])
   @@index([name])
   @@index([barcode])
 }
 
 model Supplier {
-  id        String   @id @default(uuid())
-  name      String
-  cuit      String?  @unique @db.VarChar(11)
-  phone     String?
-  email     String?
-  address   String?
-  notes     String?
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(uuid())
+  businessId String?
+  name       String
+  cuit       String?  @db.VarChar(11)
+  phone      String?
+  email      String?
+  address    String?
+  notes      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
+  business Business?         @relation(fields: [businessId], references: [id], onDelete: Cascade)
   products ProductSupplier[]
+
+  @@unique([businessId, cuit])
+  @@index([businessId])
 }
 
 model ProductSupplier {
@@ -318,15 +391,20 @@ model ProductPriceHistory {
 }
 
 model Warehouse {
-  id        String   @id @default(uuid())
-  code      String   @unique
-  name      String
-  isDefault Boolean  @default(false)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid())
+  businessId String?
+  code       String
+  name       String
+  isDefault  Boolean  @default(false)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
 
+  business  Business?       @relation(fields: [businessId], references: [id], onDelete: Cascade)
   balances  StockBalance[]
   movements StockMovement[]
+
+  @@unique([businessId, code])
+  @@index([businessId])
 }
 
 model StockBalance {
@@ -371,6 +449,7 @@ model StockMovement {
 
 model Customer {
   id             String          @id @default(uuid())
+  businessId     String?
   businessName   String
   docType        DocIdentityType @default(SIN_IDENTIFICAR)
   docNumber      String?         @db.VarChar(11)
@@ -386,16 +465,19 @@ model Customer {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
+  business                Business?                @relation(fields: [businessId], references: [id], onDelete: Cascade)
   documents               Document[]
   payments                CustomerPayment[]
   currentAccountMovements CurrentAccountMovement[]
 
-  @@unique([docType, docNumber])
+  @@unique([businessId, docType, docNumber])
+  @@index([businessId])
   @@index([businessName])
 }
 
 model CustomerPayment {
   id            String        @id @default(uuid())
+  businessId    String?
   receiptNumber Int
   customerId    String
   amount        Decimal       @db.Decimal(14, 2)
@@ -405,10 +487,12 @@ model CustomerPayment {
   userId        String
   createdAt     DateTime      @default(now())
 
+  business        Business?               @relation(fields: [businessId], references: [id], onDelete: Cascade)
   customer        Customer                @relation(fields: [customerId], references: [id])
   user            User                    @relation(fields: [userId], references: [id])
   accountMovement CurrentAccountMovement?
 
+  @@index([businessId, createdAt])
   @@index([customerId, createdAt])
 }
 
@@ -438,6 +522,7 @@ model CurrentAccountMovement {
 
 model Document {
   id              String          @id @default(uuid())
+  businessId      String?
   idempotencyKey  String          @unique
   type            DocumentType
   status          DocumentStatus
@@ -464,6 +549,7 @@ model Document {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
+  business         Business?                @relation(fields: [businessId], references: [id], onDelete: Cascade)
   customer         Customer                 @relation(fields: [customerId], references: [id])
   user             User                     @relation(fields: [userId], references: [id])
   sourceDocument   Document?                @relation("BudgetConversion", fields: [sourceDocumentId], references: [id])
@@ -476,7 +562,8 @@ model Document {
   stockMovements   StockMovement[]
   accountMovements CurrentAccountMovement[]
 
-  @@unique([pointOfSale, type, number])
+  @@unique([businessId, pointOfSale, type, number])
+  @@index([businessId, issueDate])
   @@index([issueDate])
   @@index([status])
   @@index([customerId])
@@ -539,4 +626,112 @@ model ArcaAuthorization {
 
   @@index([cae])
   @@index([pointOfSale, cbteTipo, cbteNro])
+}
+
+// ==========================================
+// 6. PLANTILLAS DE PERSONALIZACIÓN DE COMPROBANTES
+// ==========================================
+
+model DocumentTemplate {
+  id                  String               @id @default(uuid())
+  businessId          String?
+  kind                DocumentTemplateKind
+  customTitle         String?
+  headerSubtitle      String?
+  logoDataUrl         String?              @db.Text
+  phone               String?
+  email               String?
+  website             String?
+  primaryColor        String               @default("#18181b") @db.VarChar(16)
+  accentColor         String               @default("#f59e0b") @db.VarChar(16)
+  showLogo            Boolean              @default(true)
+  showTradeName       Boolean              @default(true)
+  showSku             Boolean              @default(true)
+  showUnitPrice       Boolean              @default(true)
+  showIvaBreakdown    Boolean              @default(true)
+  showPaymentMethods  Boolean              @default(true)
+  showNotes           Boolean              @default(true)
+  showCustomerAddress Boolean              @default(true)
+  showSignatureLine   Boolean              @default(false)
+  validityDays        Int?
+  termsText           String?              @db.Text
+  footerText          String?              @db.Text
+  defaultFormat       String               @default("A4") @db.VarChar(20)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, kind])
+  @@index([businessId])
+}
+
+// ==========================================
+// 7. PARTE DIARIO Y ARQUEO DE CAJA
+// ==========================================
+
+model DailyReport {
+  id                     String            @id @default(uuid())
+  businessId             String?
+  reportDate             String            @db.VarChar(10) // YYYY-MM-DD (hora Argentina)
+  status                 DailyReportStatus @default(OPEN)
+  openingBalance         Decimal           @default(0) @db.Decimal(14, 2)
+  countedCash            Decimal?          @db.Decimal(14, 2)
+  expectedCash           Decimal           @default(0) @db.Decimal(14, 2)
+  cashDifference         Decimal           @default(0) @db.Decimal(14, 2)
+
+  // Snapshot guardado automáticamente de totales del día
+  salesCount             Int               @default(0)
+  invoicesTotal          Decimal           @default(0) @db.Decimal(14, 2)
+  remitosTotal           Decimal           @default(0) @db.Decimal(14, 2)
+  creditNotesTotal       Decimal           @default(0) @db.Decimal(14, 2)
+  budgetsCount           Int               @default(0)
+  netSalesTotal          Decimal           @default(0) @db.Decimal(14, 2)
+
+  cashSalesTotal         Decimal           @default(0) @db.Decimal(14, 2)
+  transferSalesTotal     Decimal           @default(0) @db.Decimal(14, 2)
+  debitSalesTotal        Decimal           @default(0) @db.Decimal(14, 2)
+  creditSalesTotal       Decimal           @default(0) @db.Decimal(14, 2)
+  currentAccountTotal    Decimal           @default(0) @db.Decimal(14, 2)
+
+  customerPaymentsTotal  Decimal           @default(0) @db.Decimal(14, 2)
+  customerPaymentsCash   Decimal           @default(0) @db.Decimal(14, 2)
+
+  manualIncomeTotal      Decimal           @default(0) @db.Decimal(14, 2)
+  manualExpenseTotal     Decimal           @default(0) @db.Decimal(14, 2)
+  manualIncomeCash       Decimal           @default(0) @db.Decimal(14, 2)
+  manualExpenseCash      Decimal           @default(0) @db.Decimal(14, 2)
+
+  notes                  String?           @db.Text
+  openedById             String?
+  closedById             String?
+  closedAt               DateTime?
+  lastSyncedAt           DateTime          @default(now())
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  business               Business?         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  movements              CashMovement[]
+
+  @@unique([businessId, reportDate])
+  @@index([businessId])
+  @@index([reportDate])
+  @@index([status])
+}
+
+model CashMovement {
+  id            String           @id @default(uuid())
+  dailyReportId String
+  type          CashMovementType
+  amount        Decimal          @db.Decimal(14, 2)
+  method        PaymentMethod    @default(EFECTIVO)
+  category      String?          @db.VarChar(80)
+  description   String
+  userId        String
+  createdAt     DateTime         @default(now())
+
+  dailyReport DailyReport @relation(fields: [dailyReportId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@index([dailyReportId, createdAt])
 }

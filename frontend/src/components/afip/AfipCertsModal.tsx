@@ -39,7 +39,7 @@ export function AfipCertsModal({
 
   // CSR generator state
   const [commonName, setCommonName] = useState(
-    `ferreteria-${profile.arcaEnvironment.toLowerCase()}-pv${profile.pointOfSale}`,
+    `cajaclara-${profile.arcaEnvironment.toLowerCase()}-pv${profile.pointOfSale}`,
   );
   const [organizationName, setOrganizationName] = useState(
     profile.businessName,

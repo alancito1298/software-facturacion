@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
-import type { Category, Product } from "@/types/api";
+import type { Category, Product, Supplier } from "@/types/api";
 
 interface Props {
   product: Product | null;
   categories: Category[];
+  suppliers?: Supplier[];
+  onCategoryCreated?: (category: Category) => void;
+  onSupplierCreated?: (supplier: Supplier) => void;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -15,6 +18,9 @@ interface Props {
 export function ProductFormModal({
   product,
   categories,
+  suppliers = [],
+  onCategoryCreated,
+  onSupplierCreated,
   onClose,
   onSaved,
 }: Props) {
@@ -24,6 +30,14 @@ export function ProductFormModal({
   const [name, setName] = useState(product?.name ?? "");
   const [brand, setBrand] = useState(product?.brand ?? "");
   const [categoryId, setCategoryId] = useState(product?.categoryId ?? "");
+  const [supplierId, setSupplierId] = useState("");
+  const [supplierSku, setSupplierSku] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  const [newSupplierName, setNewSupplierName] = useState("");
+  const [creatingSupplier, setCreatingSupplier] = useState(false);
   const [costPrice, setCostPrice] = useState(
     product ? String(Number(product.costPrice)) : "0",
   );
@@ -57,6 +71,56 @@ export function ProductFormModal({
     }
   };
 
+  const handleCreateCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    setCreatingCategory(true);
+    setError(null);
+    try {
+      const created = await apiFetch<Category>("/products/categories", {
+        method: "POST",
+        body: JSON.stringify({ name: trimmed }),
+      });
+      onCategoryCreated?.(created);
+      setCategoryId(created.id);
+      setNewCategoryName("");
+      setAddingCategory(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo crear la categoría",
+      );
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
+
+  const handleCreateSupplier = async () => {
+    const trimmed = newSupplierName.trim();
+    if (!trimmed) return;
+    setCreatingSupplier(true);
+    setError(null);
+    try {
+      const created = await apiFetch<Supplier>("/suppliers", {
+        method: "POST",
+        body: JSON.stringify({ name: trimmed }),
+      });
+      onSupplierCreated?.(created);
+      setSupplierId(created.id);
+      setNewSupplierName("");
+      setAddingSupplier(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo crear el distribuidor",
+      );
+    } finally {
+      setCreatingSupplier(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -75,6 +139,24 @@ export function ProductFormModal({
             minStock: Number(minStock),
           }),
         });
+
+        const nextCost = Number(costPrice);
+        const nextSale = Number(salePrice);
+        const nextMargin = Number(marginPercent);
+        if (
+          Math.abs(nextCost - Number(product.costPrice)) > 0.0001 ||
+          Math.abs(nextSale - Number(product.salePrice)) > 0.001
+        ) {
+          await apiFetch(`/products/${product.id}/price`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              costPrice: nextCost,
+              marginPercent: nextMargin,
+              salePrice: nextSale,
+              reason: "Edición desde Productos y Stock",
+            }),
+          });
+        }
       } else {
         await apiFetch("/products", {
           method: "POST",
@@ -90,6 +172,8 @@ export function ProductFormModal({
             ivaRate: Number(ivaRate),
             minStock: Number(minStock),
             initialStock: Number(initialStock),
+            supplierId: supplierId || undefined,
+            supplierSku: supplierSku.trim() || undefined,
           }),
         });
       }
@@ -172,78 +256,168 @@ export function ProductFormModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700">
-                Rubro / Categoría
-              </label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="">Sin rubro</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-xs font-medium text-zinc-700">
+                  Rubro / Categoría
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setAddingCategory((prev) => !prev)}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-zinc-600 hover:text-zinc-900"
+                >
+                  <Plus className="h-3 w-3" />
+                  Nueva
+                </button>
+              </div>
+              {addingCategory ? (
+                <div className="flex gap-1.5">
+                  <input
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="Nombre del rubro..."
+                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-2 text-sm text-zinc-900"
+                  />
+                  <button
+                    type="button"
+                    disabled={creatingCategory || !newCategoryName.trim()}
+                    onClick={() => void handleCreateCategory()}
+                    className="shrink-0 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    {creatingCategory ? "..." : "Crear"}
+                  </button>
+                </div>
+              ) : (
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+                >
+                  <option value="">Sin rubro</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
           {!isEditing && (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  Costo (ARS) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  value={costPrice}
-                  onChange={(e) => {
-                    setCostPrice(e.target.value);
-                    recalcSalePrice(e.target.value, marginPercent);
-                  }}
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-                />
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-medium text-zinc-700">
+                    Distribuidor / Proveedor (opcional)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setAddingSupplier((prev) => !prev)}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-medium text-zinc-600 hover:text-zinc-900"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Nuevo
+                  </button>
+                </div>
+                {addingSupplier ? (
+                  <div className="flex gap-1.5">
+                    <input
+                      value={newSupplierName}
+                      onChange={(e) => setNewSupplierName(e.target.value)}
+                      placeholder="Nombre del distribuidor..."
+                      className="w-full rounded-lg border border-zinc-300 px-2.5 py-2 text-sm text-zinc-900"
+                    />
+                    <button
+                      type="button"
+                      disabled={creatingSupplier || !newSupplierName.trim()}
+                      onClick={() => void handleCreateSupplier()}
+                      className="shrink-0 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                    >
+                      {creatingSupplier ? "..." : "Crear"}
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    value={supplierId}
+                    onChange={(e) => setSupplierId(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+                  >
+                    <option value="">Sin distribuidor</option>
+                    {suppliers.map((sup) => (
+                      <option key={sup.id} value={sup.id}>
+                        {sup.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  Margen %
+                  Código del distribuidor (opcional)
                 </label>
                 <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={marginPercent}
-                  onChange={(e) => {
-                    setMarginPercent(e.target.value);
-                    recalcSalePrice(costPrice, e.target.value);
-                  }}
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  Precio venta (ARS) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  value={salePrice}
-                  onChange={(e) => {
-                    setSalePrice(e.target.value);
-                    recalcMargin(costPrice, e.target.value);
-                  }}
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold"
+                  value={supplierSku}
+                  onChange={(e) => setSupplierSku(e.target.value)}
+                  disabled={!supplierId}
+                  placeholder="Ej: PROV-1024"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono text-zinc-900 disabled:bg-zinc-50 disabled:text-zinc-400"
                 />
               </div>
             </div>
           )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-700">
+                Costo (ARS) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={costPrice}
+                onChange={(e) => {
+                  setCostPrice(e.target.value);
+                  recalcSalePrice(e.target.value, marginPercent);
+                }}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-700">
+                Margen %
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={marginPercent}
+                onChange={(e) => {
+                  setMarginPercent(e.target.value);
+                  recalcSalePrice(costPrice, e.target.value);
+                }}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-zinc-700">
+                Precio venta (ARS) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={salePrice}
+                onChange={(e) => {
+                  setSalePrice(e.target.value);
+                  recalcMargin(costPrice, e.target.value);
+                }}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold"
+              />
+            </div>
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>

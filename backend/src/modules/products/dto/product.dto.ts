@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
@@ -86,6 +87,16 @@ export class CreateProductDto {
   @IsInt()
   @Min(0)
   initialStock?: number;
+
+  @ApiPropertyOptional({ description: 'Proveedor principal opcional al crear' })
+  @IsOptional()
+  @IsUUID()
+  supplierId?: string;
+
+  @ApiPropertyOptional({ example: 'PROV-001', description: 'SKU del proveedor opcional' })
+  @IsOptional()
+  @IsString()
+  supplierSku?: string;
 }
 
 export class UpdateProductDto {
@@ -199,6 +210,14 @@ export class LinkProductEquivalentDto {
 }
 
 export class ProductQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ default: 25, minimum: 1, maximum: 500 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  override limit = 25;
+
   @ApiPropertyOptional({ description: 'Buscar por barcode, SKU, nombre o marca' })
   @IsOptional()
   @IsString()
@@ -208,6 +227,11 @@ export class ProductQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Filtrar productos asociados a un proveedor' })
+  @IsOptional()
+  @IsUUID()
+  supplierId?: string;
 
   @ApiPropertyOptional({ description: 'Filtrar solo productos con stock <= minStock' })
   @IsOptional()

@@ -12,6 +12,10 @@ const USER_PUBLIC_SELECT = {
   username: true,
   fullName: true,
   role: true,
+  businessId: true,
+  business: {
+    select: { id: true, code: true, name: true },
+  },
   isActive: true,
   createdAt: true,
   updatedAt: true,
@@ -24,8 +28,9 @@ export class UsersService {
     private readonly auditService: AuditService,
   ) {}
 
-  findAll() {
+  findAll(businessId?: string) {
     return this.prisma.user.findMany({
+      where: businessId ? { businessId } : undefined,
       select: USER_PUBLIC_SELECT,
       orderBy: { createdAt: 'desc' },
     });
@@ -43,6 +48,18 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actorId: string) {
+    const role = dto.role ?? UserRole.VENDEDOR;
+    let businessId = dto.businessId ?? null;
+
+    if (role === UserRole.VENDEDOR && !businessId) {
+      const firstBiz = await this.prisma.business.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+      businessId = firstBiz?.id ?? null;
+    }
+
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const created = await this.prisma.user.create({
       data: {
@@ -50,7 +67,8 @@ export class UsersService {
         username: dto.username.trim().toLowerCase(),
         fullName: dto.fullName.trim(),
         passwordHash,
-        role: dto.role ?? UserRole.VENDEDOR,
+        role,
+        businessId,
       },
       select: USER_PUBLIC_SELECT,
     });
@@ -72,6 +90,7 @@ export class UsersService {
 
     if (dto.fullName !== undefined) data.fullName = dto.fullName.trim();
     if (dto.role !== undefined) data.role = dto.role;
+    if (dto.businessId !== undefined) data.businessId = dto.businessId;
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     if (dto.password !== undefined) {
       data.passwordHash = await bcrypt.hash(dto.password, 10);

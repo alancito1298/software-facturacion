@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CreateSupplierDto, UpdateSupplierDto } from './dto/supplier.dto.js';
@@ -8,18 +9,23 @@ export class SuppliersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   findAll(search?: string) {
+    const businessId = this.tenantContext.getBusinessId();
     return this.prisma.supplier.findMany({
-      where: search
-        ? {
-            OR: [
-              { name: { contains: search, mode: 'insensitive' } },
-              { cuit: { contains: search } },
-            ],
-          }
-        : undefined,
+      where: {
+        businessId,
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' } },
+                { cuit: { contains: search } },
+              ],
+            }
+          : {}),
+      },
       orderBy: { name: 'asc' },
       include: {
         _count: { select: { products: true } },
@@ -28,8 +34,9 @@ export class SuppliersService {
   }
 
   async findOne(id: string) {
-    const supplier = await this.prisma.supplier.findUnique({
-      where: { id },
+    const businessId = this.tenantContext.getBusinessId();
+    const supplier = await this.prisma.supplier.findFirst({
+      where: { id, businessId },
       include: {
         products: {
           include: {
@@ -47,8 +54,10 @@ export class SuppliersService {
   }
 
   async create(dto: CreateSupplierDto, userId: string) {
+    const businessId = this.tenantContext.getBusinessId();
     const created = await this.prisma.supplier.create({
       data: {
+        businessId,
         name: dto.name.trim(),
         cuit: dto.cuit?.trim() || null,
         phone: dto.phone?.trim() || null,

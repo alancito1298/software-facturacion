@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DocIdentityType, Prisma, UserRole } from '@prisma/client';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator.js';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { isValidCuit } from '../arca/mappers/arca-fiscal.mapper.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -20,15 +21,20 @@ export class CustomersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   async findAll(query: CustomerQueryDto) {
+    const businessId = this.tenantContext.getBusinessId();
+    const includeAll =
+      Boolean(query.allBusinesses) && this.tenantContext.isAdmin();
     const page = query.page ?? 1;
     const limit = query.limit ?? 25;
     const skip = (page - 1) * limit;
     const q = query.q?.trim();
 
     const where: Prisma.CustomerWhereInput = {
+      ...(includeAll ? {} : { businessId }),
       isActive: true,
       currentBalance: query.withDebt ? { gt: 0 } : undefined,
       OR: q
@@ -46,6 +52,9 @@ export class CustomersService {
         skip,
         take: limit,
         orderBy: [{ isGenericFinal: 'desc' }, { businessName: 'asc' }],
+        include: {
+          business: { select: { id: true, code: true, name: true } },
+        },
       }),
       this.prisma.customer.count({ where }),
     ]);
@@ -57,9 +66,12 @@ export class CustomersService {
   }
 
   async findOne(id: string) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
+    const businessId = this.tenantContext.getBusinessId();
+    const isAdmin = this.tenantContext.isAdmin();
+    const customer = await this.prisma.customer.findFirst({
+      where: isAdmin ? { id } : { id, businessId },
       include: {
+        business: { select: { id: true, code: true, name: true } },
         _count: {
           select: { documents: true, payments: true },
         },
@@ -72,6 +84,7 @@ export class CustomersService {
   }
 
   async create(dto: CreateCustomerDto, actor: AuthenticatedUser) {
+    const businessId = this.tenantContext.getBusinessId();
     if (
       dto.creditLimit !== undefined &&
       dto.creditLimit !== null &&
@@ -89,6 +102,7 @@ export class CustomersService {
 
     const created = await this.prisma.customer.create({
       data: {
+        businessId,
         businessName: dto.businessName.trim(),
         docType: dto.docType,
         docNumber: normalizedDoc,

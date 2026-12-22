@@ -48,8 +48,7 @@ export class StockController {
   }
 
   @Post('purchases')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Registrar ingreso de stock por compra (solo ADMIN)' })
+  @ApiOperation({ summary: 'Registrar ingreso de stock por compra' })
   recordPurchase(
     @Body() dto: StockPurchaseDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -58,8 +57,7 @@ export class StockController {
   }
 
   @Post('adjustments')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Registrar ajuste manual de stock (solo ADMIN)' })
+  @ApiOperation({ summary: 'Registrar ajuste manual de stock' })
   recordAdjustment(
     @Body() dto: StockAdjustmentDto,
     @CurrentUser() user: AuthenticatedUser,

@@ -5,6 +5,21 @@ const API_BASE = `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"}/
 const ACCESS_TOKEN_KEY = "ferreteria_access_token";
 const REFRESH_TOKEN_KEY = "ferreteria_refresh_token";
 const USER_KEY = "ferreteria_user";
+const ACTIVE_BUSINESS_KEY = "ferreteria_active_business_id";
+
+export function getActiveBusinessId(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(ACTIVE_BUSINESS_KEY);
+}
+
+export function setActiveBusinessId(businessId: string | null) {
+  if (typeof window === "undefined") return;
+  if (businessId) {
+    window.localStorage.setItem(ACTIVE_BUSINESS_KEY, businessId);
+  } else {
+    window.localStorage.removeItem(ACTIVE_BUSINESS_KEY);
+  }
+}
 
 export class ApiError extends Error {
   status: number;
@@ -89,11 +104,17 @@ export async function apiFetch<T>(
   const { skipAuth, headers, ...rest } = options;
   const { accessToken } = getStoredTokens();
 
-  const buildHeaders = (token: string | null) => ({
-    "Content-Type": "application/json",
-    ...(headers ?? {}),
-    ...(!skipAuth && token ? { Authorization: `Bearer ${token}` } : {}),
-  });
+  const buildHeaders = (token: string | null) => {
+    const activeBusinessId = getActiveBusinessId();
+    return {
+      "Content-Type": "application/json",
+      ...(headers ?? {}),
+      ...(!skipAuth && token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(!skipAuth && activeBusinessId
+        ? { "X-Business-Id": activeBusinessId }
+        : {}),
+    };
+  };
 
   let response = await fetch(`${API_BASE}${path}`, {
     ...rest,
@@ -136,15 +157,20 @@ export async function apiFetch<T>(
 
 export async function apiOpenPdfInNewTab(path: string): Promise<void> {
   const { accessToken } = getStoredTokens();
+  const activeBusinessId = getActiveBusinessId();
+  const makeHeaders = (token: string | null): Record<string, string> => ({
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(activeBusinessId ? { "X-Business-Id": activeBusinessId } : {}),
+  });
   let response = await fetch(`${API_BASE}${path}`, {
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    headers: makeHeaders(accessToken),
   });
 
   if (response.status === 401) {
     const refreshed = await tryRefreshAccessToken();
     if (refreshed) {
       response = await fetch(`${API_BASE}${path}`, {
-        headers: { Authorization: `Bearer ${refreshed}` },
+        headers: makeHeaders(refreshed),
       });
     }
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Lock, Wrench } from "lucide-react";
+import { Lock, Store } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError } from "@/lib/api-client";
 
@@ -32,18 +32,16 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm">
+    <div className="flex min-h-screen items-center justify-center bg-slate-200 p-6">
+      <div className="w-full max-w-md rounded-2xl border-2 border-slate-500 bg-white p-8 shadow-lg">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-white">
-            <Wrench className="h-5 w-5" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-950 text-amber-400">
+            <Store className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold text-zinc-900">
-              Ferretería POS
-            </h1>
-            <p className="text-xs text-zinc-500">
-              Stock, Cuentas Corrientes y ARCA
+            <h1 className="text-xl font-extrabold text-zinc-950">CajaClara</h1>
+            <p className="text-xs font-medium text-zinc-600">
+              Gestión Comercial, POS y ARCA
             </p>
           </div>
         </div>
@@ -64,7 +62,7 @@ export default function LoginPage() {
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder="admin"
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-black placeholder:text-zinc-400 outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
             />
           </div>
 
@@ -82,7 +80,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-black placeholder:text-zinc-400 outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
             />
           </div>
 

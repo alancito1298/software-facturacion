@@ -41,8 +41,7 @@ export class SuppliersController {
   }
 
   @Post()
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Crear proveedor (solo ADMIN)' })
+  @ApiOperation({ summary: 'Crear proveedor / distribuidor' })
   create(
     @Body() dto: CreateSupplierDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -51,8 +50,7 @@ export class SuppliersController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Editar proveedor (solo ADMIN)' })
+  @ApiOperation({ summary: 'Editar proveedor / distribuidor' })
   update(
     @Param('id') id: string,
     @Body() dto: UpdateSupplierDto,

@@ -7,6 +7,7 @@ import {
   CurrentAccountMovementType,
   Prisma,
 } from '@prisma/client';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RecordCustomerPaymentDto } from './dto/current-account.dto.js';
@@ -16,6 +17,7 @@ export class CurrentAccountService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   async getAccountStatement(customerId: string) {
@@ -89,8 +91,10 @@ export class CurrentAccountService {
       });
       const receiptNumber = (lastReceipt._max.receiptNumber ?? 0) + 1;
 
+      const businessId = this.tenantContext.getBusinessId();
       const payment = await tx.customerPayment.create({
         data: {
+          businessId,
           receiptNumber,
           customerId,
           amount: dto.amount,

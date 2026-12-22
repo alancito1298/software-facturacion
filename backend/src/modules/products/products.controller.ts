@@ -42,8 +42,7 @@ export class ProductsController {
   }
 
   @Post('categories')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Crear categoría de productos (solo ADMIN)' })
+  @ApiOperation({ summary: 'Crear categoría de productos' })
   createCategory(@Body('name') name: string) {
     return this.productsService.createCategory(name);
   }
@@ -71,8 +70,7 @@ export class ProductsController {
   }
 
   @Post()
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Crear producto (solo ADMIN)' })
+  @ApiOperation({ summary: 'Crear producto' })
   create(
     @Body() dto: CreateProductDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -81,8 +79,7 @@ export class ProductsController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Editar datos del producto (solo ADMIN)' })
+  @ApiOperation({ summary: 'Editar datos del producto' })
   update(
     @Param('id') id: string,
     @Body() dto: UpdateProductDto,
@@ -92,9 +89,8 @@ export class ProductsController {
   }
 
   @Patch(':id/price')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Actualizar costo/margen/precio de venta registrando historial (solo ADMIN)',
+    summary: 'Actualizar costo/margen/precio de venta registrando historial',
   })
   updatePrice(
     @Param('id') id: string,
@@ -111,8 +107,7 @@ export class ProductsController {
   }
 
   @Post(':id/suppliers')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Asociar o actualizar proveedor del producto (solo ADMIN)' })
+  @ApiOperation({ summary: 'Asociar o actualizar proveedor del producto' })
   linkSupplier(
     @Param('id') id: string,
     @Body() dto: LinkProductSupplierDto,
@@ -122,8 +117,7 @@ export class ProductsController {
   }
 
   @Delete(':id/suppliers/:supplierId')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Desvincular proveedor del producto (solo ADMIN)' })
+  @ApiOperation({ summary: 'Desvincular proveedor del producto' })
   unlinkSupplier(
     @Param('id') id: string,
     @Param('supplierId') supplierId: string,
@@ -133,8 +127,7 @@ export class ProductsController {
   }
 
   @Post(':id/equivalents')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Vincular producto equivalente/reemplazo (solo ADMIN)' })
+  @ApiOperation({ summary: 'Vincular producto equivalente/reemplazo' })
   linkEquivalent(
     @Param('id') id: string,
     @Body() dto: LinkProductEquivalentDto,
@@ -144,8 +137,7 @@ export class ProductsController {
   }
 
   @Delete(':id/equivalents/:equivalentProductId')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Desvincular producto equivalente (solo ADMIN)' })
+  @ApiOperation({ summary: 'Desvincular producto equivalente' })
   unlinkEquivalent(
     @Param('id') id: string,
     @Param('equivalentProductId') equivalentProductId: string,

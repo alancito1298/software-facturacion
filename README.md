@@ -1,6 +1,6 @@
-# Sistema Web ERP / POS + Facturación Electrónica ARCA (Ferretería)
+# CajaClara — Sistema Multi-Comercio POS, Stock y Facturación Electrónica ARCA
 
-Sistema web completo de gestión de stock, proveedores, equivalencias, clientes, cuentas corrientes, punto de venta (POS) y facturación electrónica integrada directamente con los Web Services de **ARCA (ex AFIP)** de Argentina.
+Sistema web genérico multi-comercio de gestión de stock, proveedores, equivalencias, clientes, cuentas corrientes, parte diario, punto de venta (POS) y facturación electrónica integrada directamente con los Web Services de **ARCA (ex AFIP)** de Argentina.
 
 ## Stack Tecnológico
 - **Backend:** NestJS (TypeScript), Swagger/OpenAPI (`/docs`), `class-validator`, Prisma ORM + PostgreSQL 16.

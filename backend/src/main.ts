@@ -9,8 +9,13 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
 
+  const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     credentials: true,
   });
 
@@ -33,9 +38,9 @@ async function bootstrap() {
   app.useGlobalFilters(new PrismaExceptionFilter());
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('Sistema Ferretería — ERP / POS + ARCA')
+    .setTitle('CajaClara — POS Multi-Comercio + ARCA')
     .setDescription(
-      'API REST de gestión de stock, cuentas corrientes y facturación electrónica integrada con ARCA (Argentina).',
+      'API REST multi-comercio de gestión de stock, cuentas corrientes, parte diario y facturación electrónica integrada con ARCA (Argentina).',
     )
     .setVersion('1.0.0')
     .addBearerAuth()

@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -29,9 +30,9 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Listar usuarios (solo ADMIN)' })
-  findAll() {
-    return this.usersService.findAll();
+  @ApiOperation({ summary: 'Listar usuarios (solo ADMIN), filtrable por comercio' })
+  findAll(@Query('businessId') businessId?: string) {
+    return this.usersService.findAll(businessId);
   }
 
   @Get(':id')

@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, StockMovementType } from '@prisma/client';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
@@ -17,18 +18,21 @@ export class StockService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   async listWarehouses() {
+    const businessId = this.tenantContext.getBusinessId();
     return this.prisma.warehouse.findMany({
-      where: { isActive: true },
+      where: { businessId, isActive: true },
       orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
     });
   }
 
   async getLowStockAlerts() {
+    const businessId = this.tenantContext.getBusinessId();
     const products = await this.prisma.product.findMany({
-      where: { isActive: true },
+      where: { businessId, isActive: true },
       include: {
         category: { select: { id: true, name: true } },
         stockBalances: true,

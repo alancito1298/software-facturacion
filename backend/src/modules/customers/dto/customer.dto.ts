@@ -117,4 +117,11 @@ export class CustomerQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsBoolean()
   withDebt?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Ver clientes de todos los comercios (solo ADMIN)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allBusinesses?: boolean;
 }

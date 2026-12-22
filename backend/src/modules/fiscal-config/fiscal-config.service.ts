@@ -10,6 +10,7 @@ import {
 } from '@prisma/client';
 import { createPrivateKey, X509Certificate } from 'node:crypto';
 import forge from 'node-forge';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import {
   decryptSecretIfNeeded,
   encryptSecret,
@@ -53,7 +54,12 @@ export class FiscalConfigService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly tenantContext: TenantContextService,
   ) {}
+
+  private getOptionalBusinessId(): string | undefined {
+    return this.tenantContext.getOptionalBusinessId();
+  }
 
   toPublicConfig(config: FiscalConfig): PublicFiscalConfig {
     const hasDbCert = Boolean(config.certPem && config.encryptedKeyPem);
@@ -89,13 +95,15 @@ export class FiscalConfigService {
   }
 
   async findActiveRaw(): Promise<FiscalConfig | null> {
+    const businessId = this.getOptionalBusinessId();
     const active = await this.prisma.fiscalConfig.findFirst({
-      where: { isActive: true },
+      where: { isActive: true, ...(businessId ? { businessId } : {}) },
       orderBy: { updatedAt: 'desc' },
     });
     if (active) return active;
 
     return this.prisma.fiscalConfig.findFirst({
+      where: businessId ? { businessId } : undefined,
       orderBy: { createdAt: 'asc' },
     });
   }
@@ -140,7 +148,9 @@ export class FiscalConfigService {
   }
 
   async listProfiles(): Promise<PublicFiscalConfig[]> {
+    const businessId = this.getOptionalBusinessId();
     const profiles = await this.prisma.fiscalConfig.findMany({
+      where: businessId ? { businessId } : undefined,
       orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
     });
     return profiles.map((p) => this.toPublicConfig(p));
@@ -150,19 +160,23 @@ export class FiscalConfigService {
     dto: CreateFiscalProfileDto,
     userId: string,
   ): Promise<PublicFiscalConfig> {
-    const existingCount = await this.prisma.fiscalConfig.count();
+    const businessId = this.getOptionalBusinessId();
+    const existingCount = await this.prisma.fiscalConfig.count({
+      where: businessId ? { businessId } : undefined,
+    });
     const shouldActivate = Boolean(dto.isActive) || existingCount === 0;
 
     const created = await this.prisma.$transaction(async (tx) => {
       if (shouldActivate) {
         await tx.fiscalConfig.updateMany({
-          where: { isActive: true },
+          where: { isActive: true, ...(businessId ? { businessId } : {}) },
           data: { isActive: false },
         });
       }
 
       return tx.fiscalConfig.create({
         data: {
+          businessId: businessId ?? null,
           name: dto.name.trim(),
           isActive: shouldActivate,
           cuit: dto.cuit.replace(/\D/g, ''),

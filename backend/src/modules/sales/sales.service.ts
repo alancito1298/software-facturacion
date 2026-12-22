@@ -13,6 +13,7 @@ import {
   Prisma,
   StockMovementType,
 } from '@prisma/client';
+import { TenantContextService } from '../../common/tenant/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ArcaService } from '../arca/arca.service.js';
 import type { ArcaIvaBreakdownItem } from '../arca/interfaces/arca.interface.js';
@@ -56,6 +57,7 @@ export class SalesService {
     private readonly currentAccountService: CurrentAccountService,
     private readonly arcaService: ArcaService,
     private readonly auditService: AuditService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   async createSale(dto: CreateSaleDto, userId: string) {
@@ -145,8 +147,10 @@ export class SalesService {
         ? null
         : await this.nextInternalNumber(tx, fiscalConfig.pointOfSale, documentType);
 
+      const businessId = this.tenantContext.getBusinessId();
       const document = await tx.document.create({
         data: {
+          businessId,
           idempotencyKey: dto.idempotencyKey,
           type: documentType,
           status,
@@ -900,21 +904,31 @@ export class SalesService {
     pointOfSale: number,
     type: DocumentType,
   ): Promise<number> {
-    const seq = await tx.documentSequence.upsert({
-      where: { pointOfSale_type: { pointOfSale, type } },
-      update: { lastNumber: { increment: 1 } },
-      create: { pointOfSale, type, lastNumber: 1 },
+    const businessId = this.tenantContext.getBusinessId();
+    const existing = await tx.documentSequence.findFirst({
+      where: { businessId, pointOfSale, type },
     });
-    return seq.lastNumber;
+    if (existing) {
+      const updated = await tx.documentSequence.update({
+        where: { id: existing.id },
+        data: { lastNumber: { increment: 1 } },
+      });
+      return updated.lastNumber;
+    }
+    const created = await tx.documentSequence.create({
+      data: { businessId, pointOfSale, type, lastNumber: 1 },
+    });
+    return created.lastNumber;
   }
 
   private async resolveCustomer(
     tx: Prisma.TransactionClient,
     customerId?: string,
   ) {
+    const businessId = this.tenantContext.getBusinessId();
     if (customerId) {
-      const customer = await tx.customer.findUnique({
-        where: { id: customerId },
+      const customer = await tx.customer.findFirst({
+        where: { id: customerId, businessId },
       });
       if (!customer) {
         throw new NotFoundException('Cliente seleccionado no encontrado.');
@@ -923,12 +937,13 @@ export class SalesService {
     }
 
     const generic = await tx.customer.findFirst({
-      where: { isGenericFinal: true },
+      where: { businessId, isGenericFinal: true },
     });
     if (generic) return generic;
 
     return tx.customer.create({
       data: {
+        businessId,
         businessName: 'Consumidor Final',
         docType: DocIdentityType.SIN_IDENTIFICAR,
         isGenericFinal: true,
@@ -937,23 +952,25 @@ export class SalesService {
   }
 
   private async getOrDefaultFiscalConfig(tx: Prisma.TransactionClient) {
+    const businessId = this.tenantContext.getBusinessId();
     const existing =
       (await tx.fiscalConfig.findFirst({
-        where: { isActive: true },
+        where: { businessId, isActive: true },
         orderBy: { updatedAt: 'desc' },
       })) ??
       (await tx.fiscalConfig.findFirst({
+        where: { businessId },
         orderBy: { createdAt: 'asc' },
       }));
     if (existing) return existing;
 
     return tx.fiscalConfig.create({
       data: {
-        id: 'default',
+        businessId,
         name: 'Perfil Principal',
         isActive: true,
         cuit: '20111111112',
-        businessName: 'Ferretería Demo S.R.L.',
+        businessName: 'Comercio sin configurar',
         fiscalAddress: 'Dirección sin configurar',
         pointOfSale: 1,
       },
@@ -961,13 +978,15 @@ export class SalesService {
   }
 
   private async getOrDefaultWarehouse(tx: Prisma.TransactionClient) {
+    const businessId = this.tenantContext.getBusinessId();
     const existing = await tx.warehouse.findFirst({
-      where: { isDefault: true, isActive: true },
+      where: { businessId, isDefault: true, isActive: true },
     });
     if (existing) return existing;
 
     return tx.warehouse.create({
       data: {
+        businessId,
         code: 'MAIN',
         name: 'Depósito Principal',
         isDefault: true,

@@ -6,6 +6,15 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
+  constructor() {
+    super({
+      transactionOptions: {
+        maxWait: 10_000,
+        timeout: 30_000,
+      },
+    });
+  }
+
   async onModuleInit() {
     if (process.env.SKIP_DB_CONNECT === 'true') {
       return;
