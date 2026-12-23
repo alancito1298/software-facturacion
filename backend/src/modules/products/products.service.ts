@@ -268,6 +268,44 @@ export class ProductsService {
     };
   }
 
+  private async generateNextSku(
+    businessId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<string> {
+    const existing = await db.product.findMany({
+      where: { businessId },
+      select: { sku: true },
+    });
+
+    const existingSet = new Set(existing.map((p) => p.sku.toUpperCase()));
+    let maxNum = 0;
+
+    for (const item of existing) {
+      const match = item.sku.trim().match(/(\d+)$/);
+      if (match) {
+        const parsed = Number.parseInt(match[1], 10);
+        if (Number.isFinite(parsed) && parsed > maxNum) {
+          maxNum = parsed;
+        }
+      }
+    }
+
+    let next = maxNum + 1;
+    let candidate = String(next).padStart(4, '0');
+    while (existingSet.has(candidate)) {
+      next += 1;
+      candidate = String(next).padStart(4, '0');
+    }
+
+    return candidate;
+  }
+
+  async getNextSku() {
+    const businessId = this.tenantContext.getBusinessId();
+    const nextSku = await this.generateNextSku(businessId);
+    return { nextSku };
+  }
+
   async create(dto: CreateProductDto, userId: string) {
     const businessId = this.tenantContext.getBusinessId();
     const marginPercent =
@@ -281,10 +319,14 @@ export class ProductsService {
         where: { businessId, isDefault: true, isActive: true },
       });
 
+      const resolvedSku = dto.sku?.trim()
+        ? dto.sku.trim().toUpperCase()
+        : await this.generateNextSku(businessId, tx);
+
       const product = await tx.product.create({
         data: {
           businessId,
-          sku: dto.sku.trim().toUpperCase(),
+          sku: resolvedSku,
           barcode: dto.barcode?.trim() || null,
           name: dto.name.trim(),
           description: dto.description?.trim() || null,

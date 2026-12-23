@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import type { Category, Product, Supplier } from "@/types/api";
@@ -26,6 +26,27 @@ export function ProductFormModal({
 }: Props) {
   const isEditing = Boolean(product);
   const [sku, setSku] = useState(product?.sku ?? "");
+  const [loadingNextSku, setLoadingNextSku] = useState(!isEditing);
+
+  useEffect(() => {
+    if (isEditing) return;
+    let active = true;
+    apiFetch<{ nextSku: string }>("/products/next-sku")
+      .then((res) => {
+        if (active) {
+          setSku((current) => (current.trim() ? current : res.nextSku));
+        }
+      })
+      .catch(() => {
+        // Si falla la consulta, el backend igual lo genera automáticamente al guardar
+      })
+      .finally(() => {
+        if (active) setLoadingNextSku(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isEditing]);
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
   const [name, setName] = useState(product?.name ?? "");
   const [brand, setBrand] = useState(product?.brand ?? "");
@@ -161,7 +182,7 @@ export function ProductFormModal({
         await apiFetch("/products", {
           method: "POST",
           body: JSON.stringify({
-            sku,
+            sku: sku.trim() || undefined,
             barcode: barcode.trim() || undefined,
             name,
             brand: brand.trim() || undefined,
@@ -207,15 +228,22 @@ export function ProductFormModal({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700">
-                SKU interno *
+                {isEditing
+                  ? "Código interno (SKU) *"
+                  : "Código interno (automático)"}
               </label>
               <input
-                required
+                required={isEditing}
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                placeholder="FER-0001"
+                placeholder={loadingNextSku ? "Calculando..." : "0001 (automático)"}
                 className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono uppercase"
               />
+              {!isEditing && (
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Se asigna autoincremental por comercio (podés cambiarlo si querés).
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700">

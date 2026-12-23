@@ -14,10 +14,13 @@ import {
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 
 export class CreateProductDto {
-  @ApiProperty({ example: 'FER-0001' })
+  @ApiPropertyOptional({
+    example: '0001',
+    description: 'Código interno (si se omite, se genera automáticamente autoincremental)',
+  })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  sku: string;
+  sku?: string;
 
   @ApiPropertyOptional({ example: '7791234567890' })
   @IsOptional()

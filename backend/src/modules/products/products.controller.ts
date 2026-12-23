@@ -53,6 +53,14 @@ export class ProductsController {
     return this.productsService.findAll(query);
   }
 
+  @Get('next-sku')
+  @ApiOperation({
+    summary: 'Obtener el próximo código interno (SKU) autoincremental del comercio activo',
+  })
+  getNextSku() {
+    return this.productsService.getNextSku();
+  }
+
   @Get('by-code/:code')
   @ApiOperation({
     summary: 'Búsqueda exacta por código de barras o SKU (optimizado POS)',
