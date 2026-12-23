@@ -53,7 +53,7 @@ function computeExpiryDays(isoDate: string | null): number | null {
 }
 
 export default function ConfiguracionPage() {
-  const { isAdmin } = useAuth();
+  const { activeBusiness, refreshBusinesses } = useAuth();
   const [profiles, setProfiles] = useState<FiscalConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{
@@ -102,7 +102,6 @@ export default function ConfiguracionPage() {
   }, []);
 
   useEffect(() => {
-    if (!isAdmin) return;
     let active = true;
     apiFetch<FiscalConfig[]>("/fiscal-config/profiles")
       .then((list) => {
@@ -124,7 +123,7 @@ export default function ConfiguracionPage() {
     return () => {
       active = false;
     };
-  }, [isAdmin]);
+  }, []);
 
   const activeProfile = useMemo(
     () => profiles.find((p) => p.isActive) ?? profiles[0] ?? null,
@@ -134,14 +133,6 @@ export default function ConfiguracionPage() {
   const activeExpiryDays = activeProfile
     ? computeExpiryDays(activeProfile.certExpiresAt)
     : null;
-
-  if (!isAdmin) {
-    return (
-      <div className="mx-auto max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800">
-        Esta sección es exclusiva para usuarios con rol <strong>ADMIN</strong>.
-      </div>
-    );
-  }
 
   if (loading) {
     return (
@@ -160,9 +151,10 @@ export default function ConfiguracionPage() {
         { method: "POST" },
       );
       await loadProfiles();
+      void refreshBusinesses();
       setMessage({
         type: "ok",
-        text: `Perfil "${profile.name}" (${profile.arcaEnvironment} · PV ${profile.pointOfSale}) activado correctamente.`,
+        text: `Perfil "${profile.name}" (${profile.arcaEnvironment} · PV ${profile.pointOfSale}) activado y guardado en ${activeBusiness?.name ?? "tu comercio"}.`,
       });
     } catch (err) {
       setMessage({

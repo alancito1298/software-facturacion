@@ -109,10 +109,9 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "AFIP y Config.",
-    subtitle: "Perfiles fiscales, punto de venta y certificados ARCA",
+    subtitle: "Perfiles fiscales, punto de venta y certificados ARCA del comercio activo",
     href: "/configuracion",
     icon: Settings,
-    adminOnly: true,
   },
 ];
 

@@ -109,13 +109,32 @@ export class FiscalConfigService {
   }
 
   async findProfileRawById(id: string): Promise<FiscalConfig> {
-    const profile = await this.prisma.fiscalConfig.findUnique({
-      where: { id },
+    const businessId = this.getOptionalBusinessId();
+    const profile = await this.prisma.fiscalConfig.findFirst({
+      where: businessId ? { id, businessId } : { id },
     });
     if (!profile) {
       throw new NotFoundException(`No se encontró el perfil AFIP (${id}).`);
     }
     return profile;
+  }
+
+  private async syncBusinessFiscalSummary(
+    businessId: string | null | undefined,
+    config: { cuit: string; fiscalAddress: string },
+  ) {
+    if (!businessId) return;
+    await this.prisma.business
+      .update({
+        where: { id: businessId },
+        data: {
+          cuit: config.cuit.replace(/\D/g, '') || null,
+          ...(config.fiscalAddress.trim()
+            ? { address: config.fiscalAddress.trim() }
+            : {}),
+        },
+      })
+      .catch(() => {});
   }
 
   async getConfig(): Promise<PublicFiscalConfig> {
@@ -195,6 +214,10 @@ export class FiscalConfigService {
       });
     });
 
+    if (created.isActive) {
+      await this.syncBusinessFiscalSummary(created.businessId, created);
+    }
+
     await this.auditService.log({
       userId,
       action: 'FISCAL_PROFILE_CREATE',
@@ -212,11 +235,16 @@ export class FiscalConfigService {
     userId: string,
   ): Promise<PublicFiscalConfig> {
     const previous = await this.findProfileRawById(id);
+    const businessId = previous.businessId ?? this.getOptionalBusinessId();
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (dto.isActive === true) {
         await tx.fiscalConfig.updateMany({
-          where: { isActive: true, id: { not: id } },
+          where: {
+            isActive: true,
+            id: { not: id },
+            ...(businessId ? { businessId } : {}),
+          },
           data: { isActive: false },
         });
       }
@@ -224,6 +252,7 @@ export class FiscalConfigService {
       return tx.fiscalConfig.update({
         where: { id },
         data: {
+          businessId: previous.businessId ?? businessId ?? null,
           name: dto.name !== undefined ? dto.name.trim() : undefined,
           isActive: dto.isActive === true ? true : undefined,
           cuit: dto.cuit !== undefined ? dto.cuit.replace(/\D/g, '') : undefined,
@@ -254,6 +283,10 @@ export class FiscalConfigService {
       });
     });
 
+    if (updated.isActive) {
+      await this.syncBusinessFiscalSummary(updated.businessId, updated);
+    }
+
     await this.auditService.log({
       userId,
       action: 'FISCAL_CONFIG_UPDATE',
@@ -275,16 +308,17 @@ export class FiscalConfigService {
       return this.updateProfile(active.id, dto, userId);
     }
 
+    const businessId = this.getOptionalBusinessId();
     const created = await this.prisma.fiscalConfig.create({
       data: {
-        id: 'default',
+        businessId: businessId ?? null,
         name: dto.name?.trim() || 'Perfil Principal',
         isActive: true,
         cuit: dto.cuit?.replace(/\D/g, '') ?? '20111111112',
-        businessName: dto.businessName?.trim() ?? 'Ferretería Demo',
+        businessName: dto.businessName?.trim() ?? 'Comercio',
         tradeName: dto.tradeName?.trim() || null,
         ivaCondition:
-          dto.ivaCondition ?? EmitterIvaCondition.RESPONSABLE_INSCRIPTO,
+          dto.ivaCondition ?? EmitterIvaCondition.MONOTRIBUTISTA,
         grossIncomeNumber: dto.grossIncomeNumber?.trim() || null,
         activityStartDate: dto.activityStartDate
           ? new Date(dto.activityStartDate)
@@ -295,6 +329,8 @@ export class FiscalConfigService {
         allowNegativeStock: dto.allowNegativeStock ?? false,
       },
     });
+
+    await this.syncBusinessFiscalSummary(created.businessId, created);
 
     await this.auditService.log({
       userId,
@@ -311,11 +347,16 @@ export class FiscalConfigService {
     id: string,
     userId: string,
   ): Promise<PublicFiscalConfig> {
-    await this.findProfileRawById(id);
+    const target = await this.findProfileRawById(id);
+    const businessId = target.businessId ?? this.getOptionalBusinessId();
 
     const activated = await this.prisma.$transaction(async (tx) => {
       await tx.fiscalConfig.updateMany({
-        where: { isActive: true, id: { not: id } },
+        where: {
+          isActive: true,
+          id: { not: id },
+          ...(businessId ? { businessId } : {}),
+        },
         data: { isActive: false },
       });
 
@@ -324,6 +365,8 @@ export class FiscalConfigService {
         data: { isActive: true },
       });
     });
+
+    await this.syncBusinessFiscalSummary(activated.businessId, activated);
 
     await this.auditService.log({
       userId,
@@ -350,7 +393,9 @@ export class FiscalConfigService {
       );
     }
 
-    const total = await this.prisma.fiscalConfig.count();
+    const total = await this.prisma.fiscalConfig.count({
+      where: profile.businessId ? { businessId: profile.businessId } : undefined,
+    });
     if (total <= 1) {
       throw new BadRequestException(
         'Debe existir al menos un perfil fiscal en el sistema.',

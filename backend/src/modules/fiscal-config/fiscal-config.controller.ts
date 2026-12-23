@@ -39,9 +39,8 @@ export class FiscalConfigController {
   }
 
   @Put()
-  @Roles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Actualizar configuración fiscal activa del comercio (solo ADMIN)',
+    summary: 'Actualizar configuración fiscal activa del comercio',
   })
   updateConfig(
     @Body() dto: UpdateFiscalConfigDto,
@@ -51,10 +50,9 @@ export class FiscalConfigController {
   }
 
   @Post('certificates')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary:
-      'Cargar y validar certificados digitales ARCA en el perfil activo (solo ADMIN)',
+      'Cargar y validar certificados digitales ARCA en el perfil activo',
   })
   uploadCertificates(
     @Body() dto: UploadCertificatesDto,
@@ -64,17 +62,15 @@ export class FiscalConfigController {
   }
 
   @Get('profiles')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Listar todos los perfiles de configuración AFIP / ARCA',
+    summary: 'Listar todos los perfiles de configuración AFIP / ARCA del comercio activo',
   })
   listProfiles() {
     return this.fiscalConfigService.listProfiles();
   }
 
   @Post('profiles')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Crear un nuevo perfil AFIP / ARCA' })
+  @ApiOperation({ summary: 'Crear un nuevo perfil AFIP / ARCA en el comercio activo' })
   createProfile(
     @Body() dto: CreateFiscalProfileDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -83,7 +79,6 @@ export class FiscalConfigController {
   }
 
   @Put('profiles/:id')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Actualizar un perfil AFIP / ARCA específico' })
   updateProfile(
     @Param('id') id: string,
@@ -94,7 +89,6 @@ export class FiscalConfigController {
   }
 
   @Post('profiles/:id/activate')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Activar un perfil AFIP / ARCA como vigente' })
   activateProfile(
     @Param('id') id: string,
@@ -104,7 +98,6 @@ export class FiscalConfigController {
   }
 
   @Delete('profiles/:id')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Eliminar un perfil AFIP / ARCA inactivo' })
   deleteProfile(
     @Param('id') id: string,
@@ -114,7 +107,6 @@ export class FiscalConfigController {
   }
 
   @Post('profiles/:id/certificates')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Cargar y validar certificado (.crt) y clave (.key) en Neon para un perfil específico',
@@ -132,7 +124,6 @@ export class FiscalConfigController {
   }
 
   @Post('profiles/:id/generate-csr')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Generar clave privada RSA 2048 y archivo CSR listo para subir a AFIP/ARCA',

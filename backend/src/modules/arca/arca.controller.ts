@@ -20,7 +20,6 @@ export class ArcaController {
   }
 
   @Post('test-connection')
-  @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary:
       'Probar conexión WSFEv1 y autenticación WSAA para un perfil AFIP específico o el activo',
