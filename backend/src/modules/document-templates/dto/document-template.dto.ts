@@ -26,11 +26,11 @@ export class UpdateDocumentTemplateDto {
   headerSubtitle?: string | null;
 
   @ApiPropertyOptional({
-    description: 'Logo en formato data URL (PNG/JPEG base64, máx ~350KB)',
+    description: 'Logo en formato data URL (PNG/JPEG base64, máx ~1.5MB)',
   })
   @IsOptional()
   @IsString()
-  @MaxLength(500_000)
+  @MaxLength(2_000_000)
   logoDataUrl?: string | null;
 
   @ApiPropertyOptional({ example: '11-4555-1234' })

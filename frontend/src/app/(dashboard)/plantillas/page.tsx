@@ -152,10 +152,10 @@ export default function PlantillasPage() {
       });
       return;
     }
-    if (file.size > 350 * 1024) {
+    if (file.size > 1500 * 1024) {
       setFeedback({
         type: "error",
-        text: "El logo supera los 350 KB. Usá una imagen más liviana.",
+        text: "El logo supera 1.5 MB. Usá una imagen más liviana.",
       });
       return;
     }
@@ -164,10 +164,14 @@ export default function PlantillasPage() {
       if (typeof reader.result === "string") {
         updateField("logoDataUrl", reader.result);
         updateField("showLogo", true);
-        setFeedback(null);
+        setFeedback({
+          type: "ok",
+          text: 'Logo cargado en la vista previa. Recordá tocar "Guardar cambios" para aplicarlo a las facturas.',
+        });
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
   const handleSave = async () => {
