@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import {
   CheckCircle2,
   Image as ImageIcon,
@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { formatARS } from "@/lib/formatters";
 import type {
@@ -79,7 +80,52 @@ const SAMPLE_ITEMS = [
   },
 ];
 
+function optimizeLogoFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const MAX_DIM = 600;
+        const scale = Math.min(1, MAX_DIM / Math.max(img.width, img.height, 1));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          throw new Error("No se pudo inicializar el procesador de imagen.");
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        let dataUrl = canvas.toDataURL("image/png");
+        if (dataUrl.length > 450_000) {
+          // Si el PNG optimizado sigue pesado, exportar en JPEG liviano con fondo blanco
+          ctx.globalCompositeOperation = "destination-over";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+        }
+        resolve(dataUrl);
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("No se pudo leer la imagen seleccionada."));
+    };
+    img.src = objectUrl;
+  });
+}
+
 export default function PlantillasPage() {
+  const { activeBusiness } = useAuth();
   const [templates, setTemplates] = useState<
     Record<DocumentTemplateKind, DocumentTemplate> | null
   >(null);
@@ -90,42 +136,50 @@ export default function PlantillasPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "error";
     text: string;
   } | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [list, fiscal] = await Promise.all([
-        apiFetch<DocumentTemplate[]>("/document-templates"),
-        apiFetch<FiscalConfig>("/fiscal-config").catch(() => null),
-      ]);
-      const map = {} as Record<DocumentTemplateKind, DocumentTemplate>;
-      for (const tpl of list) {
-        map[tpl.kind] = tpl;
-      }
-      setTemplates(map);
-      setDraft(map.FACTURA ?? list[0] ?? null);
-      setEmitter(fiscal);
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : "No se pudieron cargar las plantillas.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    const fetchTemplates = async () => {
+      try {
+        const [list, fiscal] = await Promise.all([
+          apiFetch<DocumentTemplate[]>("/document-templates"),
+          apiFetch<FiscalConfig>("/fiscal-config").catch(() => null),
+        ]);
+        if (!active) return;
+        const map = {} as Record<DocumentTemplateKind, DocumentTemplate>;
+        for (const tpl of list) {
+          map[tpl.kind] = tpl;
+        }
+        setTemplates(map);
+        setDraft((prev) => {
+          const keepKind = prev?.kind ?? "FACTURA";
+          return map[keepKind] ?? map.FACTURA ?? list[0] ?? null;
+        });
+        setEmitter(fiscal);
+      } catch (err) {
+        if (!active) return;
+        setFeedback({
+          type: "error",
+          text:
+            err instanceof ApiError
+              ? err.message
+              : "No se pudieron cargar las plantillas.",
+        });
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void fetchTemplates();
+    return () => {
+      active = false;
+    };
+  }, [activeBusiness?.id]);
 
   const handleSelectTab = (kind: DocumentTemplateKind) => {
     setActiveKind(kind);
@@ -142,36 +196,97 @@ export default function PlantillasPage() {
     setDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
   };
 
-  const handleLogoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (!["image/png", "image/jpeg", "image/jpg"].includes(file.type)) {
-      setFeedback({
-        type: "error",
-        text: "El logo debe ser un archivo PNG o JPG.",
-      });
-      return;
-    }
-    if (file.size > 1500 * 1024) {
-      setFeedback({
-        type: "error",
-        text: "El logo supera 1.5 MB. Usá una imagen más liviana.",
-      });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        updateField("logoDataUrl", reader.result);
-        updateField("showLogo", true);
-        setFeedback({
-          type: "ok",
-          text: 'Logo cargado en la vista previa. Recordá tocar "Guardar cambios" para aplicarlo a las facturas.',
-        });
-      }
-    };
-    reader.readAsDataURL(file);
     e.target.value = "";
+    if (!file) return;
+
+    if (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(file.name)) {
+      setFeedback({
+        type: "error",
+        text: "Seleccioná un archivo de imagen válido (PNG, JPG o WebP).",
+      });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setFeedback({
+        type: "error",
+        text: "El archivo supera los 10 MB. Elegí una imagen más liviana.",
+      });
+      return;
+    }
+
+    setUploadingLogo(true);
+    setFeedback(null);
+    try {
+      const optimizedDataUrl = await optimizeLogoFileToDataUrl(file);
+      const updated = await apiFetch<DocumentTemplate>(
+        `/document-templates/${activeKind}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            logoDataUrl: optimizedDataUrl,
+            showLogo: true,
+          }),
+        },
+      );
+      setTemplates((prev) => (prev ? { ...prev, [activeKind]: updated } : prev));
+      setDraft((prev) =>
+        prev
+          ? {
+              ...prev,
+              logoDataUrl: updated.logoDataUrl,
+              showLogo: updated.showLogo,
+            }
+          : updated,
+      );
+      setFeedback({
+        type: "ok",
+        text: `Logo guardado automáticamente en ${activeKind}. Ya sale en PDF A4, Ticket y vista previa.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "No se pudo guardar el logo.",
+      });
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    setUploadingLogo(true);
+    setFeedback(null);
+    try {
+      const updated = await apiFetch<DocumentTemplate>(
+        `/document-templates/${activeKind}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ logoDataUrl: null }),
+        },
+      );
+      setTemplates((prev) => (prev ? { ...prev, [activeKind]: updated } : prev));
+      setDraft((prev) => (prev ? { ...prev, logoDataUrl: null } : updated));
+      setFeedback({
+        type: "ok",
+        text: `Logo eliminado de la plantilla de ${activeKind}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "No se pudo quitar el logo.",
+      });
+    } finally {
+      setUploadingLogo(false);
+    }
   };
 
   const handleSave = async () => {
@@ -367,24 +482,26 @@ export default function PlantillasPage() {
 
               <div className="flex-1 space-y-1.5">
                 <p className="text-xs font-bold text-zinc-800">
-                  Logo del negocio (PNG o JPG, máx. 350 KB)
+                  Logo del negocio (PNG, JPG o WebP — se optimiza y guarda al instante)
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800">
                     <Upload className="h-3.5 w-3.5" />
-                    Subir logo
+                    {uploadingLogo ? "Guardando logo..." : "Subir logo"}
                     <input
                       type="file"
-                      accept="image/png,image/jpeg"
-                      onChange={handleLogoUpload}
+                      accept="image/*"
+                      disabled={uploadingLogo}
+                      onChange={(e) => void handleLogoUpload(e)}
                       className="hidden"
                     />
                   </label>
                   {draft.logoDataUrl && (
                     <button
                       type="button"
-                      onClick={() => updateField("logoDataUrl", null)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      disabled={uploadingLogo}
+                      onClick={() => void handleRemoveLogo()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Quitar
@@ -843,7 +960,7 @@ export default function PlantillasPage() {
                           <img
                             src={draft.logoDataUrl}
                             alt="Logo preview"
-                            className="mx-auto mb-1 max-h-12 w-auto object-contain"
+                            className="mx-auto mb-2 max-h-24 w-auto max-w-[75%] object-contain grayscale contrast-150"
                           />
                         )}
                         <p

@@ -175,8 +175,11 @@ export class DocumentTemplatesService {
     return ALL_KINDS.map((kind) => existingMap.get(kind)!);
   }
 
-  async findByKind(kind: DocumentTemplateKind) {
-    const businessId = this.getBusinessId();
+  async findByKind(
+    kind: DocumentTemplateKind,
+    businessIdOverride?: string | null,
+  ) {
+    const businessId = businessIdOverride || this.getBusinessId();
     const existing = await this.prisma.documentTemplate.findFirst({
       where: { businessId, kind },
     });
@@ -188,8 +191,14 @@ export class DocumentTemplatesService {
     });
   }
 
-  async findForDocumentType(type: DocumentType) {
-    return this.findByKind(this.mapDocumentTypeToKind(type));
+  async findForDocumentType(
+    type: DocumentType,
+    businessIdOverride?: string | null,
+  ) {
+    return this.findByKind(
+      this.mapDocumentTypeToKind(type),
+      businessIdOverride,
+    );
   }
 
   async update(
@@ -197,12 +206,22 @@ export class DocumentTemplatesService {
     dto: UpdateDocumentTemplateDto,
     userId: string,
   ) {
-    if (dto.logoDataUrl) {
-      const trimmedLogo = dto.logoDataUrl.trim();
-      if (!/^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/i.test(trimmedLogo)) {
-        throw new BadRequestException(
-          'El logo debe ser una imagen PNG o JPG en formato base64 válido.',
-        );
+    let normalizedLogo: string | null | undefined = undefined;
+    if (dto.logoDataUrl !== undefined) {
+      if (dto.logoDataUrl === null || dto.logoDataUrl.trim().length === 0) {
+        normalizedLogo = null;
+      } else {
+        const compactLogo = dto.logoDataUrl.trim().replace(/\s+/g, '');
+        if (
+          !/^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/i.test(
+            compactLogo,
+          )
+        ) {
+          throw new BadRequestException(
+            'El logo debe ser una imagen PNG o JPG en formato base64 válido.',
+          );
+        }
+        normalizedLogo = compactLogo;
       }
     }
 
@@ -220,7 +239,7 @@ export class DocumentTemplatesService {
       data: {
         customTitle: normalizeNullable(dto.customTitle),
         headerSubtitle: normalizeNullable(dto.headerSubtitle),
-        logoDataUrl: normalizeNullable(dto.logoDataUrl),
+        logoDataUrl: normalizedLogo,
         phone: normalizeNullable(dto.phone),
         email: normalizeNullable(dto.email),
         website: normalizeNullable(dto.website),

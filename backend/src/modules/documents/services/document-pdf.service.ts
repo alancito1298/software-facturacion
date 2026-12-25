@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DocumentType, IvaCondition } from '@prisma/client';
+import { Jimp } from 'jimp';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { DOCUMENT_TYPE_TO_CBTE_TIPO } from '../../arca/mappers/arca-fiscal.mapper.js';
@@ -107,6 +108,45 @@ export class DocumentPdfService {
       return Buffer.from(match[2], 'base64');
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * Convierte el logo a blanco y negro de alto contraste (sobre fondo blanco)
+   * optimizado para impresoras térmicas de 58/80 mm.
+   */
+  private async prepareThermalLogo(
+    rawBuffer: Buffer | null,
+  ): Promise<{ buffer: Buffer; aspectRatio: number } | null> {
+    if (!rawBuffer) return null;
+    try {
+      const img = await Jimp.fromBuffer(rawBuffer);
+      const { width, height } = img.bitmap;
+      const data = img.bitmap.data;
+
+      // Compone transparencia sobre blanco + luminancia B&N con contraste reforzado
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3] / 255;
+        const r = data[i] * a + 255 * (1 - a);
+        const g = data[i + 1] * a + 255 * (1 - a);
+        const b = data[i + 2] * a + 255 * (1 - a);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        // Contraste térmico alto: oscurece trazos y limpia fondo gris claro a blanco puro
+        const boosted =
+          lum > 215 ? 255 : Math.max(0, Math.min(255, (lum - 128) * 1.55 + 128));
+        data[i] = boosted;
+        data[i + 1] = boosted;
+        data[i + 2] = boosted;
+        data[i + 3] = 255;
+      }
+
+      const bwBuffer = await img.getBuffer('image/png');
+      return {
+        buffer: bwBuffer,
+        aspectRatio: height > 0 ? width / height : 1,
+      };
+    } catch {
+      return { buffer: rawBuffer, aspectRatio: 1 };
     }
   }
 
@@ -380,8 +420,13 @@ export class DocumentPdfService {
           .stroke('#e4e4e7');
       }
 
-      // Totales
-      const totalsTop = Math.max(y + 12, 565);
+      // Totales compactos inmediatamente debajo de los ítems (sin gran hueco blanco)
+      let totalsTop = y + 14;
+      const estimatedFooterBlock = (showSignatureLine ? 46 : 0) + 195;
+      if (totalsTop + estimatedFooterBlock > doc.page.height - 36) {
+        doc.addPage();
+        totalsTop = 40;
+      }
       doc
         .lineWidth(1)
         .rect(startX + 300, totalsTop, pageWidth - 300, 72)
@@ -461,9 +506,12 @@ export class DocumentPdfService {
           );
       }
 
+      const afterTotalsY = Math.max(totalsTop + 82, leftMetaY + 6);
+
       // Línea de firma opcional (ideal Remitos)
+      let footerTop = afterTotalsY + 12;
       if (showSignatureLine) {
-        const sigY = totalsTop + 92;
+        const sigY = afterTotalsY + 26;
         doc
           .moveTo(startX, sigY)
           .lineTo(startX + 165, sigY)
@@ -486,10 +534,10 @@ export class DocumentPdfService {
             width: pageWidth - 370,
             align: 'center',
           });
+        footerTop = sigY + 26;
       }
 
       // Pie fiscal ARCA con QR oficial embebido + pie personalizado
-      const footerTop = 690;
       doc
         .lineWidth(1.2)
         .moveTo(startX, footerTop)
@@ -563,35 +611,64 @@ export class DocumentPdfService {
 
     const tpl = data.template ?? {};
     const showLogo = tpl.showLogo !== false;
+    const rawLogoBuffer = showLogo ? this.decodeLogoBuffer(tpl.logoDataUrl) : null;
+    const thermalLogo = await this.prepareThermalLogo(rawLogoBuffer);
+
+    const widthPt = Math.round(widthMm * MM_TO_PT);
+    const margin = widthMm === 58 ? 8 : 10;
+
+    // Pase 1: medir altura exacta del contenido para evitar papel en blanco o páginas extra
+    const measuredHeight = await this.drawThermalTicket(
+      data,
+      widthMm,
+      widthPt,
+      margin,
+      thermalLogo,
+      qrBuffer,
+      4000,
+    ).then((r) => r.finalY);
+
+    const exactHeight = Math.max(180, Math.ceil(measuredHeight + margin + 8));
+
+    // Pase 2: generar el PDF con altura exacta al contenido
+    const finalResult = await this.drawThermalTicket(
+      data,
+      widthMm,
+      widthPt,
+      margin,
+      thermalLogo,
+      qrBuffer,
+      exactHeight,
+    );
+    return finalResult.buffer;
+  }
+
+  private drawThermalTicket(
+    data: PrintableDocumentPayload,
+    widthMm: 58 | 80,
+    widthPt: number,
+    margin: number,
+    thermalLogo: { buffer: Buffer; aspectRatio: number } | null,
+    qrBuffer: Buffer | null,
+    pageHeight: number,
+  ): Promise<{ buffer: Buffer; finalY: number }> {
+    const tpl = data.template ?? {};
     const showTradeName = tpl.showTradeName !== false;
     const showSku = tpl.showSku !== false;
     const showPaymentMethods = tpl.showPaymentMethods !== false;
     const showNotes = tpl.showNotes !== false;
     const showSignatureLine = Boolean(tpl.showSignatureLine);
-    const logoBuffer = showLogo ? this.decodeLogoBuffer(tpl.logoDataUrl) : null;
-
-    const widthPt = Math.round(widthMm * MM_TO_PT);
-    const margin = widthMm === 58 ? 10 : 12;
     const contentWidth = widthPt - margin * 2;
-    const estimatedHeight = Math.max(
-      360,
-      320 +
-        data.document.items.length * 26 +
-        (logoBuffer ? 46 : 0) +
-        (qrBuffer ? 120 : 20) +
-        (tpl.termsText ? 36 : 0) +
-        (tpl.footerText ? 28 : 0) +
-        (showSignatureLine ? 45 : 0),
-    );
 
-    return new Promise<Buffer>((resolve, reject) => {
+    return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
-        size: [widthPt, estimatedHeight],
+        size: [widthPt, pageHeight],
         margin,
       });
       const chunks: Buffer[] = [];
+      let finalY = margin;
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('end', () => resolve({ buffer: Buffer.concat(chunks), finalY }));
       doc.on('error', reject);
 
       const { title: defaultTitle, codeLabel } = this.describeDocumentType(
@@ -603,13 +680,22 @@ export class DocumentPdfService {
         data.document.number,
       );
 
-      if (logoBuffer) {
+      if (thermalLogo) {
         try {
-          const logoSize = widthMm === 58 ? 34 : 42;
-          doc.image(logoBuffer, (widthPt - logoSize) / 2, doc.y, {
-            fit: [logoSize, logoSize],
+          const maxW = Math.round(contentWidth * 0.78);
+          const maxH = widthMm === 58 ? 58 : 78;
+          const drawW = Math.min(maxW, Math.round(maxH * thermalLogo.aspectRatio));
+          const drawH = Math.min(
+            maxH,
+            Math.round(drawW / Math.max(thermalLogo.aspectRatio, 0.1)),
+          );
+          const logoX = (widthPt - drawW) / 2;
+          doc.image(thermalLogo.buffer, logoX, doc.y, {
+            fit: [drawW, drawH],
+            align: 'center',
+            valign: 'center',
           });
-          doc.y += logoSize + 4;
+          doc.y += drawH + 6;
         } catch {
           // continuar sin logo
         }
@@ -645,11 +731,13 @@ export class DocumentPdfService {
         .text(data.emitter.ivaCondition.replace(/_/g, ' '), {
           width: contentWidth,
           align: 'center',
-        })
-        .text(data.emitter.fiscalAddress || '', {
+        });
+      if (data.emitter.fiscalAddress) {
+        doc.text(data.emitter.fiscalAddress, {
           width: contentWidth,
           align: 'center',
         });
+      }
 
       const contactParts = [tpl.phone, tpl.email, tpl.website].filter(Boolean);
       if (contactParts.length > 0) {
@@ -659,7 +747,7 @@ export class DocumentPdfService {
         });
       }
 
-      doc.moveDown(0.5);
+      doc.moveDown(0.35);
       doc
         .font('Helvetica-Bold')
         .fontSize(8.5)
@@ -683,14 +771,14 @@ export class DocumentPdfService {
         });
       }
 
-      doc.moveDown(0.4);
+      doc.moveDown(0.3);
       doc.text(`Cliente: ${data.document.customerName}`, { width: contentWidth });
       doc.text(
         `IVA: ${data.document.customerIvaCond.replace(/_/g, ' ')}`,
         { width: contentWidth },
       );
 
-      doc.moveDown(0.4);
+      doc.moveDown(0.3);
       doc.text('-'.repeat(widthMm === 58 ? 32 : 44));
 
       for (const item of data.document.items) {
@@ -721,7 +809,7 @@ export class DocumentPdfService {
 
       if (showPaymentMethods && data.document.payments.length > 0) {
         doc
-          .moveDown(0.3)
+          .moveDown(0.25)
           .font('Helvetica')
           .fontSize(7)
           .text(
@@ -734,14 +822,14 @@ export class DocumentPdfService {
 
       if (showNotes && data.document.notes) {
         doc
-          .moveDown(0.3)
+          .moveDown(0.25)
           .font('Helvetica')
           .fontSize(7)
           .text(`Obs: ${data.document.notes}`, { width: contentWidth });
       }
 
       if (data.document.arcaAuth?.cae) {
-        doc.moveDown(0.5);
+        doc.moveDown(0.35);
         doc
           .font('Helvetica-Bold')
           .fontSize(7.5)
@@ -759,16 +847,16 @@ export class DocumentPdfService {
             );
         }
         if (qrBuffer) {
-          const qrSize = widthMm === 58 ? 78 : 96;
+          const qrSize = widthMm === 58 ? 72 : 88;
           const qrX = (widthPt - qrSize) / 2;
-          doc.moveDown(0.3);
+          doc.moveDown(0.25);
           doc.image(qrBuffer, qrX, doc.y, { width: qrSize, height: qrSize });
           doc.y += qrSize + 4;
         }
       }
 
       if (showSignatureLine) {
-        doc.moveDown(1.2);
+        doc.moveDown(1);
         doc
           .font('Helvetica')
           .fontSize(7)
@@ -784,7 +872,7 @@ export class DocumentPdfService {
 
       if (tpl.termsText) {
         doc
-          .moveDown(0.4)
+          .moveDown(0.3)
           .font('Helvetica')
           .fontSize(6.8)
           .text(tpl.termsText, { width: contentWidth, align: 'center' });
@@ -792,12 +880,13 @@ export class DocumentPdfService {
 
       if (tpl.footerText) {
         doc
-          .moveDown(0.4)
+          .moveDown(0.3)
           .font('Helvetica-Bold')
           .fontSize(7.5)
           .text(tpl.footerText, { width: contentWidth, align: 'center' });
       }
 
+      finalY = doc.y;
       doc.end();
     });
   }

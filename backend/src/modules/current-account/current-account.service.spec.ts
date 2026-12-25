@@ -22,10 +22,12 @@ describe('CurrentAccountService', () => {
       $transaction: vi.fn((cb: (c: typeof tx) => unknown) => cb(tx)),
     };
     const auditService = { log: vi.fn().mockResolvedValue(undefined) };
+    const tenantContext = { getBusinessId: vi.fn().mockReturnValue('biz-1') };
 
     const service = new CurrentAccountService(
       prisma as never,
       auditService as never,
+      tenantContext as never,
     );
     return { service, tx, auditService };
   };

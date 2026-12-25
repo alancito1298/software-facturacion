@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Download,
@@ -82,28 +83,54 @@ export function DocumentPrintModal({ document, onClose }: Props) {
   const [retryingArca, setRetryingArca] = useState(false);
   const [retryFeedback, setRetryFeedback] = useState<string | null>(null);
 
+  const applyPrintable = useCallback((res: PrintableResponse) => {
+    setPrintable(res);
+    if (res.template?.defaultFormat === "A4") {
+      setFormat("A4");
+    } else if (
+      res.template?.defaultFormat === "TICKET_80" ||
+      res.template?.defaultFormat === "TICKET_58"
+    ) {
+      setFormat("TICKET");
+    }
+  }, []);
+
   const loadPrintable = useCallback(async () => {
     try {
       const res = await apiFetch<PrintableResponse>(
         `/documents/${document.id}/printable`,
       );
-      setPrintable(res);
-      if (res.template?.defaultFormat === "A4") {
-        setFormat("A4");
-      } else if (
-        res.template?.defaultFormat === "TICKET_80" ||
-        res.template?.defaultFormat === "TICKET_58"
-      ) {
-        setFormat("TICKET");
-      }
+      applyPrintable(res);
     } catch {
       // ignore
     }
-  }, [document.id]);
+  }, [applyPrintable, document.id]);
 
   useEffect(() => {
-    void loadPrintable();
-  }, [loadPrintable]);
+    let active = true;
+    const fetchPrintable = async () => {
+      try {
+        const res = await apiFetch<PrintableResponse>(
+          `/documents/${document.id}/printable`,
+        );
+        if (!active) return;
+        applyPrintable(res);
+      } catch {
+        // ignore
+      }
+    };
+    void fetchPrintable();
+    return () => {
+      active = false;
+    };
+  }, [applyPrintable, document.id]);
+
+  useEffect(() => {
+    window.document.body.classList.add("print-modal-open");
+    return () => {
+      window.document.body.classList.remove("print-modal-open");
+    };
+  }, []);
 
   const docData = printable?.document ?? document;
   const isFiscalDocument = Boolean(docData.arcaAuth);
@@ -175,9 +202,12 @@ export function DocumentPrintModal({ document, onClose }: Props) {
     .filter(Boolean)
     .join(" · ");
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:bg-white print:p-0">
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-xl print:max-h-none print:border-0 print:shadow-none">
+  const modalContent = (
+    <div
+      id="document-print-portal"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:block print:bg-white print:p-0"
+    >
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-xl print:max-h-none print:max-w-none print:rounded-none print:border-0 print:shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3 print:hidden">
           <div className="flex items-center gap-1.5">
             <button
@@ -339,13 +369,15 @@ export function DocumentPrintModal({ document, onClose }: Props) {
         <div className="overflow-y-auto p-6 print:overflow-visible print:p-0">
           <div
             style={{ borderColor: primaryColor }}
-            className={`mx-auto overflow-hidden rounded-lg border-2 bg-white print:border-0 ${
-              format === "TICKET" ? "max-w-[340px] text-xs" : "max-w-2xl text-sm"
+            className={`mx-auto overflow-hidden rounded-lg border-2 bg-white print:mx-0 print:rounded-none print:border-0 ${
+              format === "TICKET"
+                ? "max-w-[340px] text-xs print:max-w-[78mm]"
+                : "max-w-2xl text-sm print:max-w-none print:w-full"
             }`}
           >
             <div style={{ backgroundColor: accentColor }} className="h-1.5 w-full" />
 
-            <div className="p-5">
+            <div className="p-5 print:p-2">
               {format === "A4" ? (
                 (() => {
                   const headerMeta = getDocumentHeaderMeta(docData.type);
@@ -491,7 +523,7 @@ export function DocumentPrintModal({ document, onClose }: Props) {
                     <img
                       src={tpl.logoDataUrl}
                       alt="Logo"
-                      className="mx-auto mb-2 max-h-14 w-auto object-contain"
+                      className="mx-auto mb-2.5 max-h-24 w-auto max-w-[75%] object-contain grayscale contrast-150"
                     />
                   )}
                   {printable?.emitter && (
@@ -711,4 +743,10 @@ export function DocumentPrintModal({ document, onClose }: Props) {
       </div>
     </div>
   );
+
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  return createPortal(modalContent, window.document.body);
 }

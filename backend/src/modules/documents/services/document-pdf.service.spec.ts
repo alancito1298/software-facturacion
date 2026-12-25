@@ -52,15 +52,23 @@ describe('DocumentPdfService', () => {
     },
   };
 
-  it('genera PDF A4 y Ticket térmico (80mm y 58mm) con QR embebido', async () => {
-    const a4 = await service.renderA4Pdf(samplePayload);
-    const ticket80 = await service.renderThermalTicketPdf(samplePayload, 80);
-    const ticket58 = await service.renderThermalTicketPdf(samplePayload, 58);
+  it('genera PDF A4 y Ticket térmico (80mm y 58mm) con logo B&N y QR embebido', async () => {
+    const tinyPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const payloadWithLogo = {
+      ...samplePayload,
+      template: { showLogo: true, logoDataUrl: tinyPng },
+    };
+
+    const a4 = await service.renderA4Pdf(payloadWithLogo);
+    const ticket80 = await service.renderThermalTicketPdf(payloadWithLogo, 80);
+    const ticket58 = await service.renderThermalTicketPdf(payloadWithLogo, 58);
 
     expect(a4.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(ticket80.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(ticket58.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(a4.length).toBeGreaterThan(2000);
+    expect(ticket80.length).toBeGreaterThan(2000);
   });
 
   it('genera data URL PNG válido para el QR oficial ARCA', async () => {

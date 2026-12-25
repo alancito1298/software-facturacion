@@ -106,3 +106,39 @@ textarea {
   font-size: 0.85rem !important;
   line-height: 1.35 !important;
 }
+
+/* Impresión limpia sin espacios en blanco ni interfaz de fondo */
+@media print {
+  @page {
+    margin: 6mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+  }
+
+  body.print-modal-open > :not(#document-print-portal) {
+    display: none !important;
+  }
+
+  #document-print-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  #document-print-portal * {
+    box-shadow: none !important;
+  }
+}

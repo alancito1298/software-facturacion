@@ -134,7 +134,10 @@ export class DocumentsService {
     ]);
 
     const [template, qrDataUrl] = await Promise.all([
-      this.documentTemplatesService.findForDocumentType(document.type),
+      this.documentTemplatesService.findForDocumentType(
+        document.type,
+        document.businessId,
+      ),
       document.arcaAuth?.qrUrl
         ? this.documentPdfService.generateQrDataUrl(document.arcaAuth.qrUrl)
         : Promise.resolve(null),
