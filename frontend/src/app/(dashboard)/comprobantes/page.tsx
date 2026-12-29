@@ -8,12 +8,14 @@ import {
   Printer,
   RefreshCw,
   Search,
+  Wallet,
   X,
 } from "lucide-react";
 import { DocumentPrintModal } from "@/components/pos/DocumentPrintModal";
 import { apiFetch, ApiError } from "@/lib/api-client";
-import { formatARS, formatDateTime } from "@/lib/formatters";
+import { formatARS, formatCuit, formatDateTime } from "@/lib/formatters";
 import type {
+  Customer,
   DocumentRecord,
   DocumentStatus,
   DocumentType,
@@ -38,8 +40,14 @@ export default function ComprobantesPage() {
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [customers, setCustomers] = useState<Customer[]>([]);
 
   const [printDoc, setPrintDoc] = useState<DocumentRecord | null>(null);
+  const [ccTarget, setCcTarget] = useState<DocumentRecord | null>(null);
+  const [ccCustomerId, setCcCustomerId] = useState("");
+  const [ccNotes, setCcNotes] = useState("");
+  const [ccSaving, setCcSaving] = useState(false);
   const [ncTarget, setNcTarget] = useState<DocumentRecord | null>(null);
   const [ncRestock, setNcRestock] = useState(true);
   const [ncReason, setNcReason] = useState("Devolución de mercadería");
@@ -80,6 +88,53 @@ export default function ComprobantesPage() {
     }, 200);
     return () => clearTimeout(timer);
   }, [loadDocs]);
+
+  useEffect(() => {
+    apiFetch<PaginatedResponse<Customer>>("/customers?limit=200")
+      .then((res) => setCustomers(res.data))
+      .catch(() => {});
+  }, []);
+
+  const namedCustomers = customers.filter((c) => !c.isGenericFinal);
+
+  const openSendToCurrentAccount = (doc: DocumentRecord) => {
+    setActionError(null);
+    setActionSuccess(null);
+    const matchingNamed = namedCustomers.find((c) => c.id === doc.customerId);
+    setCcCustomerId(matchingNamed ? matchingNamed.id : "");
+    setCcNotes("");
+    setCcTarget(doc);
+  };
+
+  const handleSendToCurrentAccount = async () => {
+    if (!ccTarget || !ccCustomerId) return;
+    setCcSaving(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await apiFetch(`/documents/${ccTarget.id}/send-to-current-account`, {
+        method: "POST",
+        body: JSON.stringify({
+          customerId: ccCustomerId,
+          notes: ccNotes.trim() || undefined,
+        }),
+      });
+      const selected = namedCustomers.find((c) => c.id === ccCustomerId);
+      setCcTarget(null);
+      await loadDocs();
+      setActionSuccess(
+        `Comprobante enviado a la Cuenta Corriente de ${selected?.businessName ?? "el cliente"} (${formatARS(ccTarget.totalAmount)}).`,
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo enviar el comprobante a Cuenta Corriente.",
+      );
+    } finally {
+      setCcSaving(false);
+    }
+  };
 
   const handleOpenPrint = async (id: string) => {
     const full = await apiFetch<DocumentRecord>(`/documents/${id}`);
@@ -252,6 +307,12 @@ export default function ComprobantesPage() {
         </div>
       )}
 
+      {actionSuccess && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          {actionSuccess}
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -288,6 +349,15 @@ export default function ComprobantesPage() {
                     (doc.type.startsWith("FACTURA_") &&
                       doc.status === "AUTORIZADO") ||
                     (doc.type === "REMITO" && doc.status === "EMITIDO");
+                  const isInCurrentAccount = (doc.payments ?? []).some(
+                    (p) => p.method === "CUENTA_CORRIENTE",
+                  );
+                  const canSendToCurrentAccount =
+                    !isInCurrentAccount &&
+                    ((doc.type.startsWith("FACTURA_") &&
+                      (doc.status === "AUTORIZADO" ||
+                        doc.status === "PENDIENTE_ARCA")) ||
+                      (doc.type === "REMITO" && doc.status === "EMITIDO"));
 
                   return (
                     <tr key={doc.id} className="hover:bg-zinc-50">
@@ -306,11 +376,18 @@ export default function ComprobantesPage() {
                         {doc.customerName}
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[doc.status]}`}
-                        >
-                          {doc.status.replace(/_/g, " ")}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[doc.status]}`}
+                          >
+                            {doc.status.replace(/_/g, " ")}
+                          </span>
+                          {isInCurrentAccount && (
+                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                              Cta. Cte.
+                            </span>
+                          )}
+                        </div>
                         {doc.arcaAuth?.cae && (
                           <p className="mt-0.5 font-mono text-[10px] text-zinc-500">
                             CAE: {doc.arcaAuth.cae}
@@ -354,6 +431,17 @@ export default function ComprobantesPage() {
                                 <FileCheck className="h-4 w-4" />
                               </button>
                             )}
+
+                          {canSendToCurrentAccount && (
+                            <button
+                              type="button"
+                              title="Enviar a Cuenta Corriente (si el cliente no abonó en el momento)"
+                              onClick={() => openSendToCurrentAccount(doc)}
+                              className="rounded-lg p-1.5 text-amber-700 hover:bg-amber-50"
+                            >
+                              <Wallet className="h-4 w-4" />
+                            </button>
+                          )}
 
                           {canCreditNote && (
                             <>
@@ -524,6 +612,87 @@ export default function ComprobantesPage() {
                   className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
                 >
                   Confirmar Nota de Débito
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {ccTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-zinc-900">
+                Enviar Comprobante a Cuenta Corriente
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCcTarget(null)}
+                className="rounded p-1 text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mb-3 text-xs text-zinc-600">
+              {ccTarget.type.replace(/_/g, " ")} · Total:{" "}
+              <strong>{formatARS(ccTarget.totalAmount)}</strong>
+              <br />
+              Se cambiará el medio de pago a <strong>Cuenta Corriente</strong> y
+              se sumará este importe a la deuda del cliente.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">
+                  Cliente de Cuenta Corriente *
+                </label>
+                <select
+                  value={ccCustomerId}
+                  onChange={(e) => setCcCustomerId(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">— Seleccioná un cliente nominado —</option>
+                  {namedCustomers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.businessName}
+                      {c.docNumber ? ` (${formatCuit(c.docNumber)})` : ""} ·
+                      Saldo: {formatARS(c.currentBalance)}
+                    </option>
+                  ))}
+                </select>
+                {namedCustomers.length === 0 && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    No tenés clientes nominados cargados. Creá uno primero en la
+                    sección Clientes.
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">
+                  Observación (opcional)
+                </label>
+                <input
+                  value={ccNotes}
+                  onChange={(e) => setCcNotes(e.target.value)}
+                  placeholder="Ej: Retira mercadería, abona a fin de mes"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCcTarget(null)}
+                  className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={!ccCustomerId || ccSaving}
+                  onClick={() => void handleSendToCurrentAccount()}
+                  className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-40"
+                >
+                  {ccSaving ? "Enviando..." : "Confirmar y enviar a Cta. Cte."}
                 </button>
               </div>
             </div>

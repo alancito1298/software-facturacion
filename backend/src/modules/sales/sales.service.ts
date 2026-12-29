@@ -36,6 +36,7 @@ import {
   CreateDebitNoteDto,
   CreateSaleDto,
   SaleDocumentMode,
+  SendToCurrentAccountDto,
 } from './dto/sale.dto.js';
 
 function round2(n: number): number {
@@ -71,6 +72,12 @@ export class SalesService {
 
     const isBudget = dto.documentMode === SaleDocumentMode.PRESUPUESTO;
     const isFiscal = dto.documentMode === SaleDocumentMode.FACTURA_ARCA;
+
+    if (isFiscal && !dto.customerId) {
+      throw new BadRequestException(
+        'Debés seleccionar un cliente o Consumidor Final antes de facturar.',
+      );
+    }
 
     const createdDoc = await this.prisma.$transaction(async (tx) => {
       const fiscalConfig = await this.getOrDefaultFiscalConfig(tx);
@@ -919,6 +926,141 @@ export class SalesService {
       data: { businessId, pointOfSale, type, lastNumber: 1 },
     });
     return created.lastNumber;
+  }
+
+  async sendDocumentToCurrentAccount(
+    documentId: string,
+    dto: SendToCurrentAccountDto,
+    userId: string,
+  ) {
+    const businessId = this.tenantContext.getBusinessId();
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const doc = await tx.document.findFirst({
+        where: { id: documentId, businessId },
+        include: {
+          payments: true,
+          customer: true,
+        },
+      });
+
+      if (!doc) {
+        throw new NotFoundException('Comprobante no encontrado.');
+      }
+
+      const allowedTypes: DocumentType[] = [
+        DocumentType.FACTURA_A,
+        DocumentType.FACTURA_B,
+        DocumentType.FACTURA_C,
+        DocumentType.REMITO,
+      ];
+      if (!allowedTypes.includes(doc.type)) {
+        throw new BadRequestException(
+          'Solo se pueden enviar Facturas o Remitos a Cuenta Corriente.',
+        );
+      }
+
+      if (
+        doc.status === DocumentStatus.ANULADO ||
+        doc.status === DocumentStatus.CONVERTIDO ||
+        doc.status === DocumentStatus.DRAFT
+      ) {
+        throw new BadRequestException(
+          `No se puede enviar a Cuenta Corriente un comprobante en estado ${doc.status}.`,
+        );
+      }
+
+      const existingDebit = await tx.currentAccountMovement.findFirst({
+        where: {
+          documentId: doc.id,
+          type: CurrentAccountMovementType.DEBIT_SALE,
+        },
+        select: { id: true },
+      });
+
+      const alreadyInCurrentAccount =
+        doc.payments.some((p) => p.method === PaymentMethod.CUENTA_CORRIENTE) ||
+        Boolean(existingDebit);
+      if (alreadyInCurrentAccount) {
+        throw new BadRequestException(
+          'Este comprobante ya fue enviado a Cuenta Corriente.',
+        );
+      }
+
+      const targetCustomerId = dto.customerId ?? doc.customerId;
+      const targetCustomer = targetCustomerId
+        ? await tx.customer.findFirst({
+            where: { id: targetCustomerId, businessId },
+          })
+        : null;
+
+      if (!targetCustomer || targetCustomer.isGenericFinal) {
+        throw new BadRequestException(
+          'Para enviar a Cuenta Corriente debés seleccionar un cliente nominado (no Consumidor Final).',
+        );
+      }
+
+      const amount = round2(Number(doc.totalAmount));
+      if (amount <= 0) {
+        throw new BadRequestException(
+          'El importe del comprobante debe ser mayor a cero.',
+        );
+      }
+
+      await tx.documentPayment.deleteMany({
+        where: { documentId: doc.id },
+      });
+
+      await tx.documentPayment.create({
+        data: {
+          documentId: doc.id,
+          method: PaymentMethod.CUENTA_CORRIENTE,
+          amount,
+          reference:
+            dto.notes?.trim() || 'Enviado a Cta. Cte. desde Comprobantes',
+        },
+      });
+
+      if (!doc.customerId || doc.customer?.isGenericFinal) {
+        await tx.document.update({
+          where: { id: doc.id },
+          data: { customerId: targetCustomer.id },
+        });
+      }
+
+      const formattedNumber =
+        doc.number !== null
+          ? `${String(doc.pointOfSale).padStart(4, '0')}-${String(doc.number).padStart(8, '0')}`
+          : doc.id.slice(0, 8);
+
+      await this.currentAccountService.applyMovementInTx(tx, {
+        customerId: targetCustomer.id,
+        type: CurrentAccountMovementType.DEBIT_SALE,
+        amountDelta: amount,
+        documentId: doc.id,
+        description: `${doc.type.replace(/_/g, ' ')} ${formattedNumber} (enviado a Cta. Cte.)${dto.notes?.trim() ? ` · ${dto.notes.trim()}` : ''}`,
+        userId,
+        checkCreditLimit: true,
+      });
+
+      return tx.document.findUnique({
+        where: { id: doc.id },
+        include: this.documentFullInclude(),
+      });
+    });
+
+    await this.auditService.log({
+      userId,
+      action: 'DOCUMENT_SEND_TO_CURRENT_ACCOUNT',
+      entity: 'Document',
+      entityId: documentId,
+      newData: {
+        customerId: dto.customerId ?? updated?.customerId,
+        notes: dto.notes ?? null,
+      },
+    });
+
+    return updated;
   }
 
   private async resolveCustomer(

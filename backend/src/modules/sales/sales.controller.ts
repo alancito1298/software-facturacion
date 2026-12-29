@@ -10,6 +10,7 @@ import {
   CreateCreditNoteDto,
   CreateDebitNoteDto,
   CreateSaleDto,
+  SendToCurrentAccountDto,
 } from './dto/sale.dto.js';
 import { SalesService } from './sales.service.js';
 
@@ -76,5 +77,18 @@ export class SalesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.salesService.authorizeDocumentWithArca(id, user.id);
+  }
+
+  @Post('documents/:id/send-to-current-account')
+  @ApiOperation({
+    summary:
+      'Enviar un comprobante emitido a Cuenta Corriente si el cliente no abonó en el momento',
+  })
+  sendToCurrentAccount(
+    @Param('id') id: string,
+    @Body() dto: SendToCurrentAccountDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.salesService.sendDocumentToCurrentAccount(id, dto, user.id);
   }
 }

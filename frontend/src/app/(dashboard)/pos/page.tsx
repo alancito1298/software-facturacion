@@ -164,8 +164,6 @@ export default function PosPage() {
     apiFetch<PaginatedResponse<Customer>>("/customers?limit=100")
       .then((res) => {
         setCustomers(res.data);
-        const generic = res.data.find((c) => c.isGenericFinal) ?? res.data[0];
-        if (generic) setSelectedCustomerId(generic.id);
       })
       .catch(() => {});
 
@@ -437,6 +435,14 @@ export default function PosPage() {
       setFeedback({
         type: "error",
         text: "Agregá al menos un producto al carrito.",
+      });
+      return;
+    }
+
+    if (documentMode === "FACTURA_ARCA" && !selectedCustomerId) {
+      setFeedback({
+        type: "error",
+        text: "Debés seleccionar un cliente o Consumidor Final antes de facturar.",
       });
       return;
     }
@@ -1111,13 +1117,20 @@ export default function PosPage() {
         <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5">
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase text-zinc-500">
-              Cliente
+              Cliente {documentMode === "FACTURA_ARCA" ? "*" : ""}
             </label>
             <select
               value={selectedCustomerId}
               onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm ${
+                documentMode === "FACTURA_ARCA" && !selectedCustomerId
+                  ? "border-amber-500 ring-1 ring-amber-400"
+                  : "border-zinc-300"
+              }`}
             >
+              <option value="">
+                — Seleccioná un cliente o Consumidor Final —
+              </option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.businessName}
@@ -1125,6 +1138,12 @@ export default function PosPage() {
                 </option>
               ))}
             </select>
+            {documentMode === "FACTURA_ARCA" && !selectedCustomerId && (
+              <p className="mt-1 text-xs font-medium text-amber-700">
+                Seleccioná un cliente o Consumidor Final para habilitar la
+                facturación.
+              </p>
+            )}
             {selectedCustomer && !selectedCustomer.isGenericFinal && (
               <p className="mt-1 text-xs text-zinc-500">
                 IVA: {selectedCustomer.ivaCondition.replace(/_/g, " ")} · Saldo
@@ -1427,7 +1446,12 @@ export default function PosPage() {
 
             <button
               type="button"
-              disabled={submitting || cart.length === 0 || arcaBlocked}
+              disabled={
+                submitting ||
+                cart.length === 0 ||
+                arcaBlocked ||
+                (documentMode === "FACTURA_ARCA" && !selectedCustomerId)
+              }
               onClick={() => void handleEmitSale()}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-zinc-950 bg-zinc-900 px-4 py-3.5 text-base font-bold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
             >

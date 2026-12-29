@@ -189,3 +189,20 @@ export class CreateDebitNoteDto {
   @IsBoolean()
   chargeCurrentAccount?: boolean;
 }
+
+export class SendToCurrentAccountDto {
+  @ApiPropertyOptional({
+    description:
+      'Cliente nominado al que se le imputa la deuda (obligatorio si el comprobante se emitió a Consumidor Final)',
+  })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({
+    example: 'Cliente retira y abona a fin de mes',
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
