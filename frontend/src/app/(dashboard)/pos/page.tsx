@@ -89,6 +89,9 @@ export default function PosPage() {
     null,
   );
   const [notes, setNotes] = useState("");
+  const [adjustmentKind, setAdjustmentKind] = useState<"DISCOUNT" | "SURCHARGE">("DISCOUNT");
+  const [adjustmentMode, setAdjustmentMode] = useState<"PERCENT" | "FIXED">("PERCENT");
+  const [adjustmentValue, setAdjustmentValue] = useState("");
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -391,10 +394,62 @@ export default function PosPage() {
     [customers, selectedCustomerId],
   );
 
+  const cartSubtotal = useMemo(
+    () =>
+      Number(
+        cart
+          .reduce((sum, line) => sum + line.quantity * line.unitPrice, 0)
+          .toFixed(2),
+      ),
+    [cart],
+  );
+
+  const adjustedItems = useMemo(() => {
+    const rawVal = Number(adjustmentValue);
+    if (!Number.isFinite(rawVal) || rawVal <= 0 || cartSubtotal <= 0) {
+      return cart.map((line) => ({
+        ...line,
+        adjustedUnitPrice: line.unitPrice,
+      }));
+    }
+
+    const delta =
+      adjustmentMode === "PERCENT"
+        ? cartSubtotal *
+          ((adjustmentKind === "DISCOUNT" ? Math.min(100, rawVal) : rawVal) /
+            100)
+        : adjustmentKind === "DISCOUNT"
+          ? Math.min(cartSubtotal, rawVal)
+          : rawVal;
+
+    const targetTotal = Math.max(
+      0,
+      cartSubtotal + (adjustmentKind === "DISCOUNT" ? -delta : delta),
+    );
+    const factor = cartSubtotal > 0 ? targetTotal / cartSubtotal : 1;
+
+    return cart.map((line) => ({
+      ...line,
+      adjustedUnitPrice: Math.max(
+        0,
+        Number((line.unitPrice * factor).toFixed(2)),
+      ),
+    }));
+  }, [cart, cartSubtotal, adjustmentKind, adjustmentMode, adjustmentValue]);
+
   const cartTotal = useMemo(
     () =>
-      cart.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0),
-    [cart],
+      Number(
+        adjustedItems
+          .reduce((sum, line) => sum + line.quantity * line.adjustedUnitPrice, 0)
+          .toFixed(2),
+      ),
+    [adjustedItems],
+  );
+
+  const adjustmentAmount = useMemo(
+    () => Number((cartTotal - cartSubtotal).toFixed(2)),
+    [cartTotal, cartSubtotal],
   );
 
   const splitSum = useMemo(() => {
@@ -503,19 +558,31 @@ export default function PosPage() {
 
     try {
       const idempotencyKey = `pos-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const adjustmentNote =
+        adjustmentAmount !== 0
+          ? `${adjustmentAmount < 0 ? "Descuento" : "Recargo"}${
+              adjustmentMode === "PERCENT"
+                ? ` (${adjustmentAmount < 0 ? "-" : "+"}${Number(adjustmentValue)}%)`
+                : ""
+            }: ${adjustmentAmount < 0 ? "-" : "+"}${formatARS(Math.abs(adjustmentAmount))}`
+          : "";
+      const combinedNotes = [notes.trim(), adjustmentNote]
+        .filter(Boolean)
+        .join(" · ");
+
       const doc = await apiFetch<DocumentRecord>("/sales", {
         method: "POST",
         body: JSON.stringify({
           idempotencyKey,
           documentMode,
           customerId: selectedCustomerId || undefined,
-          items: cart.map((line) => ({
+          items: adjustedItems.map((line) => ({
             productId: line.product.id,
             quantity: line.quantity,
-            unitPrice: line.unitPrice,
+            unitPrice: line.adjustedUnitPrice,
           })),
           payments: paymentsPayload,
-          notes: notes.trim() || undefined,
+          notes: combinedNotes || undefined,
         }),
       });
 
@@ -524,6 +591,7 @@ export default function PosPage() {
       setSingleRef("");
       setSplitPayments(null);
       setNotes("");
+      setAdjustmentValue("");
       void reloadCatalog();
       void reloadTodayMetrics();
 
@@ -549,6 +617,10 @@ export default function PosPage() {
       setSubmitting(false);
     }
   }, [
+    adjustedItems,
+    adjustmentAmount,
+    adjustmentMode,
+    adjustmentValue,
     arcaBlocked,
     cart,
     cartTotal,
@@ -1345,6 +1417,96 @@ export default function PosPage() {
             </div>
           )}
 
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold uppercase text-zinc-700">
+                Descuento / Recargo
+              </label>
+              {adjustmentValue && (
+                <button
+                  type="button"
+                  onClick={() => setAdjustmentValue("")}
+                  className="text-[11px] font-semibold text-red-700 hover:underline"
+                >
+                  Quitar
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1">
+              {[
+                { label: "-5%", kind: "DISCOUNT" as const, val: "5" },
+                { label: "-10%", kind: "DISCOUNT" as const, val: "10" },
+                { label: "-15%", kind: "DISCOUNT" as const, val: "15" },
+                { label: "-20%", kind: "DISCOUNT" as const, val: "20" },
+                { label: "+10%", kind: "SURCHARGE" as const, val: "10" },
+                { label: "+15%", kind: "SURCHARGE" as const, val: "15" },
+              ].map((preset) => {
+                const isSelected =
+                  adjustmentMode === "PERCENT" &&
+                  adjustmentKind === preset.kind &&
+                  adjustmentValue === preset.val;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setAdjustmentKind(preset.kind);
+                      setAdjustmentMode("PERCENT");
+                      setAdjustmentValue(isSelected ? "" : preset.val);
+                    }}
+                    className={`rounded-lg border px-2 py-1 text-xs font-bold transition ${
+                      isSelected
+                        ? preset.kind === "DISCOUNT"
+                          ? "border-emerald-700 bg-emerald-700 text-white"
+                          : "border-amber-700 bg-amber-700 text-white"
+                        : "border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-12 gap-1.5">
+              <select
+                value={adjustmentKind}
+                onChange={(e) =>
+                  setAdjustmentKind(e.target.value as "DISCOUNT" | "SURCHARGE")
+                }
+                className="col-span-5 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs font-semibold text-zinc-900"
+              >
+                <option value="DISCOUNT">Descuento (-)</option>
+                <option value="SURCHARGE">Recargo (+)</option>
+              </select>
+              <select
+                value={adjustmentMode}
+                onChange={(e) =>
+                  setAdjustmentMode(e.target.value as "PERCENT" | "FIXED")
+                }
+                className="col-span-3 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs font-semibold text-zinc-900"
+              >
+                <option value="PERCENT">%</option>
+                <option value="FIXED">$</option>
+              </select>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                max={
+                  adjustmentKind === "DISCOUNT" && adjustmentMode === "PERCENT"
+                    ? "100"
+                    : undefined
+                }
+                value={adjustmentValue}
+                onChange={(e) => setAdjustmentValue(e.target.value)}
+                placeholder="0"
+                className="col-span-4 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-right text-xs font-bold text-zinc-900"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase text-zinc-500">
               Notas (opcional)
@@ -1419,6 +1581,31 @@ export default function PosPage() {
                     </button>
                   </div>
                 ) : null}
+              </div>
+            )}
+
+            {adjustmentAmount !== 0 && (
+              <div className="mb-2 space-y-1 rounded-lg bg-zinc-50 px-3 py-2 text-xs">
+                <div className="flex justify-between text-zinc-600">
+                  <span>Subtotal</span>
+                  <span className="font-semibold">{formatARS(cartSubtotal)}</span>
+                </div>
+                <div
+                  className={`flex justify-between font-bold ${
+                    adjustmentAmount < 0 ? "text-emerald-700" : "text-amber-700"
+                  }`}
+                >
+                  <span>
+                    {adjustmentAmount < 0 ? "Descuento" : "Recargo"}
+                    {adjustmentMode === "PERCENT" && adjustmentValue
+                      ? ` (${adjustmentAmount < 0 ? "-" : "+"}${Number(adjustmentValue)}%)`
+                      : ""}
+                  </span>
+                  <span>
+                    {adjustmentAmount < 0 ? "-" : "+"}
+                    {formatARS(Math.abs(adjustmentAmount))}
+                  </span>
+                </div>
               </div>
             )}
 
