@@ -63,11 +63,13 @@ export class StockService {
   }
 
   async getMovements(query: StockMovementsQueryDto) {
+    const businessId = this.tenantContext.getBusinessId();
     const page = query.page ?? 1;
     const limit = query.limit ?? 25;
     const skip = (page - 1) * limit;
 
     const where: Prisma.StockMovementWhereInput = {
+      product: { businessId },
       productId: query.productId || undefined,
       type: query.type || undefined,
     };
@@ -150,10 +152,11 @@ export class StockService {
         ? dto.quantity
         : -dto.quantity;
 
+    const businessId = this.tenantContext.getBusinessId();
     const movement = await this.prisma.$transaction(async (tx) => {
       const warehouseId = await this.resolveWarehouseId(tx, dto.warehouseId);
       const fiscalConfig = await tx.fiscalConfig.findFirst({
-        where: { isActive: true },
+        where: { businessId, isActive: true },
         select: { allowNegativeStock: true },
       });
 
@@ -259,9 +262,11 @@ export class StockService {
     tx: Prisma.TransactionClient,
     warehouseId?: string,
   ): Promise<string> {
+    const businessId = this.tenantContext.getBusinessId();
+
     if (warehouseId) {
-      const exists = await tx.warehouse.findUnique({
-        where: { id: warehouseId },
+      const exists = await tx.warehouse.findFirst({
+        where: { id: warehouseId, businessId },
         select: { id: true },
       });
       if (!exists) {
@@ -271,13 +276,14 @@ export class StockService {
     }
 
     const defaultWarehouse = await tx.warehouse.findFirst({
-      where: { isDefault: true, isActive: true },
+      where: { businessId, isDefault: true, isActive: true },
       select: { id: true },
     });
 
     if (!defaultWarehouse) {
       const created = await tx.warehouse.create({
         data: {
+          businessId,
           code: 'MAIN',
           name: 'Depósito Principal',
           isDefault: true,
