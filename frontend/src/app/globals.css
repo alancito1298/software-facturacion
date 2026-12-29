@@ -110,7 +110,7 @@ textarea {
 /* Impresión limpia sin espacios en blanco ni interfaz de fondo */
 @media print {
   @page {
-    margin: 6mm;
+    margin: 0;
   }
 
   html,
@@ -120,7 +120,8 @@ textarea {
     min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
-    font-size: 13px !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   body.print-modal-open > :not(#document-print-portal) {

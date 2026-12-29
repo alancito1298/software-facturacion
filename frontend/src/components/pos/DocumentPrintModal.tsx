@@ -77,27 +77,39 @@ function getDocumentHeaderMeta(type: string) {
   return { letter: "X", code: "INTERNO" };
 }
 
+type PrintFormat = "TICKET_58" | "TICKET_80" | "A4";
+
 export function DocumentPrintModal({
   document,
   autoPrint = false,
   onClose,
 }: Props) {
-  const [format, setFormat] = useState<"TICKET" | "A4">("TICKET");
+  const [format, setFormat] = useState<PrintFormat>("TICKET_80");
   const [printable, setPrintable] = useState<PrintableResponse | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [retryingArca, setRetryingArca] = useState(false);
   const [retryFeedback, setRetryFeedback] = useState<string | null>(null);
+  const [ticketHeightMm, setTicketHeightMm] = useState<number>(220);
   const hasAutoPrintedRef = useRef(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const measureTicketHeightMm = useCallback(() => {
+    const el = contentRef.current;
+    if (!el) return 220;
+    const heightPx = el.scrollHeight || el.getBoundingClientRect().height || 600;
+    const mm = Math.max(95, Math.ceil(heightPx * 0.264583) + 12);
+    setTicketHeightMm(mm);
+    return mm;
+  }, []);
 
   const applyPrintable = useCallback((res: PrintableResponse) => {
     setPrintable(res);
     if (res.template?.defaultFormat === "A4") {
       setFormat("A4");
-    } else if (
-      res.template?.defaultFormat === "TICKET_80" ||
-      res.template?.defaultFormat === "TICKET_58"
-    ) {
-      setFormat("TICKET");
+    } else if (res.template?.defaultFormat === "TICKET_58") {
+      setFormat("TICKET_58");
+    } else if (res.template?.defaultFormat === "TICKET_80") {
+      setFormat("TICKET_80");
     }
   }, []);
 
@@ -145,15 +157,32 @@ export function DocumentPrintModal({
     isFiscalDocument && docData.arcaAuth?.environment === "MOCK";
 
   useEffect(() => {
+    if (format === "A4") return;
+    const timer = window.setTimeout(() => {
+      measureTicketHeightMm();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [format, printable, measureTicketHeightMm]);
+
+  const handleDirectPrint = useCallback(() => {
+    if (format !== "A4") {
+      measureTicketHeightMm();
+      window.setTimeout(() => window.print(), 60);
+    } else {
+      window.print();
+    }
+  }, [format, measureTicketHeightMm]);
+
+  useEffect(() => {
     if (!autoPrint || !printable || isFiscalWithoutCae || hasAutoPrintedRef.current) {
       return;
     }
     hasAutoPrintedRef.current = true;
     const timer = window.setTimeout(() => {
-      window.print();
-    }, 250);
+      handleDirectPrint();
+    }, 300);
     return () => window.clearTimeout(timer);
-  }, [autoPrint, printable, isFiscalWithoutCae]);
+  }, [autoPrint, printable, isFiscalWithoutCae, handleDirectPrint]);
 
   const handleRetryArca = async () => {
     setRetryingArca(true);
@@ -219,24 +248,56 @@ export function DocumentPrintModal({
     .filter(Boolean)
     .join(" · ");
 
+  const dynamicPrintCss =
+    format === "TICKET_58"
+      ? `@media print {
+          @page { size: 58mm ${ticketHeightMm}mm; margin: 0mm !important; }
+          html, body { width: 58mm !important; max-width: 58mm !important; margin: 0 !important; padding: 0 !important; font-size: 10px !important; }
+          #document-print-portal { width: 58mm !important; max-width: 58mm !important; margin: 0 !important; padding: 0 !important; }
+          #document-print-portal .text-\\[10px\\], #document-print-portal .text-\\[11px\\] { font-size: 9.5px !important; line-height: 1.25 !important; }
+        }`
+      : format === "TICKET_80"
+        ? `@media print {
+            @page { size: 80mm ${ticketHeightMm}mm; margin: 0mm !important; }
+            html, body { width: 80mm !important; max-width: 80mm !important; margin: 0 !important; padding: 0 !important; font-size: 11px !important; }
+            #document-print-portal { width: 80mm !important; max-width: 80mm !important; margin: 0 !important; padding: 0 !important; }
+            #document-print-portal .text-\\[10px\\], #document-print-portal .text-\\[11px\\] { font-size: 10.5px !important; line-height: 1.3 !important; }
+          }`
+        : `@media print {
+            @page { size: A4 portrait; margin: 8mm !important; }
+            html, body { width: auto !important; font-size: 12px !important; }
+          }`;
+
   const modalContent = (
     <div
       id="document-print-portal"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:block print:bg-white print:p-0"
     >
+      <style>{dynamicPrintCss}</style>
       <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-xl print:max-h-none print:max-w-none print:rounded-none print:border-0 print:shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3 print:hidden">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setFormat("TICKET")}
+              onClick={() => setFormat("TICKET_58")}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${
-                format === "TICKET"
+                format === "TICKET_58"
                   ? "bg-zinc-900 text-white"
                   : "bg-zinc-100 text-zinc-700"
               }`}
             >
-              Vista Ticket
+              Ticket 58mm
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormat("TICKET_80")}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${
+                format === "TICKET_80"
+                  ? "bg-zinc-900 text-white"
+                  : "bg-zinc-100 text-zinc-700"
+              }`}
+            >
+              Ticket 80mm
             </button>
             <button
               type="button"
@@ -315,7 +376,7 @@ export function DocumentPrintModal({
                   ? "Bloqueado hasta que ARCA autorice con CAE"
                   : undefined
               }
-              onClick={() => window.print()}
+              onClick={() => handleDirectPrint()}
               className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -385,16 +446,27 @@ export function DocumentPrintModal({
 
         <div className="overflow-y-auto p-6 print:overflow-visible print:p-0">
           <div
+            ref={contentRef}
             style={{ borderColor: primaryColor }}
             className={`mx-auto overflow-hidden rounded-lg border-2 bg-white print:mx-0 print:rounded-none print:border-0 ${
-              format === "TICKET"
-                ? "max-w-[340px] text-xs print:max-w-[78mm]"
-                : "max-w-2xl text-sm print:max-w-none print:w-full"
+              format === "TICKET_58"
+                ? "max-w-[260px] text-[11px] print:w-[58mm] print:max-w-[58mm] print:text-[10px]"
+                : format === "TICKET_80"
+                  ? "max-w-[340px] text-xs print:w-[80mm] print:max-w-[80mm] print:text-[11px]"
+                  : "max-w-2xl text-sm print:max-w-none print:w-full"
             }`}
           >
-            <div style={{ backgroundColor: accentColor }} className="h-1.5 w-full" />
+            <div style={{ backgroundColor: accentColor }} className="h-1.5 w-full print:hidden" />
 
-            <div className="p-5 print:p-2">
+            <div
+              className={
+                format === "TICKET_58"
+                  ? "p-4 print:p-[2mm]"
+                  : format === "TICKET_80"
+                    ? "p-5 print:p-[3mm]"
+                    : "p-5 print:p-2"
+              }
+            >
               {format === "A4" ? (
                 (() => {
                   const headerMeta = getDocumentHeaderMeta(docData.type);
@@ -706,13 +778,19 @@ export function DocumentPrintModal({
               {docData.arcaAuth && (
                 <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs">
                   {docData.arcaAuth.cae ? (
-                    <div className="flex items-center gap-3">
+                    <div
+                      className={`flex items-center gap-3 ${
+                        format === "TICKET_58" ? "flex-col text-center" : ""
+                      }`}
+                    >
                       {printable?.qrDataUrl && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={printable.qrDataUrl}
                           alt="Código QR oficial ARCA"
-                          className="h-24 w-24 shrink-0 rounded border border-zinc-200 bg-white p-1"
+                          className={`${
+                            format === "TICKET_58" ? "h-28 w-28" : "h-24 w-24"
+                          } shrink-0 rounded border border-zinc-200 bg-white p-1`}
                         />
                       )}
                       <div className="space-y-1">
