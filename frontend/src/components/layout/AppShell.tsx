@@ -9,6 +9,7 @@ import {
   Building2,
   ClipboardList,
   Eye,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -55,6 +56,12 @@ const NAV_ITEMS: NavItem[] = [
     subtitle: "Catálogo, precios, categorías, proveedores y existencias",
     href: "/productos",
     icon: Package,
+  },
+  {
+    label: "Importar Excel",
+    subtitle: "Carga masiva de artículos desde Excel/CSV y aumento porcentual de precios",
+    href: "/importar",
+    icon: FileSpreadsheet,
   },
   {
     label: "Comprobantes",

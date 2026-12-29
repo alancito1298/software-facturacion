@@ -19,7 +19,9 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import {
+  BulkPriceUpdateDto,
   CreateProductDto,
+  ImportProductsDto,
   LinkProductEquivalentDto,
   LinkProductSupplierDto,
   ProductQueryDto,
@@ -75,6 +77,28 @@ export class ProductsController {
   })
   findOne(@Param('id') id: string) {
     return this.productsService.findOne(id);
+  }
+
+  @Post('import')
+  @ApiOperation({
+    summary: 'Importar o actualizar productos masivamente desde Excel / CSV',
+  })
+  importProducts(
+    @Body() dto: ImportProductsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.productsService.importProducts(dto, user.id);
+  }
+
+  @Post('bulk-price-update')
+  @ApiOperation({
+    summary: 'Actualizar precios masivamente por porcentaje (por catálogo, categoría o proveedor)',
+  })
+  bulkPriceUpdate(
+    @Body() dto: BulkPriceUpdateDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.productsService.bulkPriceUpdate(dto, user.id);
   }
 
   @Post()
