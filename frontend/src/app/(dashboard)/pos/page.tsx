@@ -9,6 +9,7 @@ import {
   Loader2,
   Minus,
   Plus,
+  Printer,
   Receipt,
   RefreshCw,
   Search,
@@ -101,6 +102,17 @@ export default function PosPage() {
     text: string;
   } | null>(null);
   const [emittedDoc, setEmittedDoc] = useState<DocumentRecord | null>(null);
+  const [autoPrint, setAutoPrint] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("cajaclara_pos_auto_print") === "1";
+  });
+
+  const toggleAutoPrint = (next: boolean) => {
+    setAutoPrint(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("cajaclara_pos_auto_print", next ? "1" : "0");
+    }
+  };
 
   const reloadTodayMetrics = useCallback(async () => {
     try {
@@ -1400,6 +1412,19 @@ export default function PosPage() {
               </span>
             </div>
 
+            <label className="mt-3 flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-100">
+              <span className="inline-flex items-center gap-2">
+                <Printer className="h-4 w-4 text-zinc-700" />
+                Imprimir automáticamente al confirmar
+              </span>
+              <input
+                type="checkbox"
+                checked={autoPrint}
+                onChange={(e) => toggleAutoPrint(e.target.checked)}
+                className="h-4 w-4 accent-zinc-900"
+              />
+            </label>
+
             <button
               type="button"
               disabled={submitting || cart.length === 0 || arcaBlocked}
@@ -1423,6 +1448,7 @@ export default function PosPage() {
       {emittedDoc && (
         <DocumentPrintModal
           document={emittedDoc}
+          autoPrint={autoPrint}
           onClose={() => setEmittedDoc(null)}
         />
       )}

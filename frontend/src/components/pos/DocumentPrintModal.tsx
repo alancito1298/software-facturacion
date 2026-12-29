@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -22,6 +22,7 @@ import type { DocumentRecord, DocumentTemplate } from "@/types/api";
 
 interface Props {
   document: DocumentRecord;
+  autoPrint?: boolean;
   onClose: () => void;
 }
 
@@ -76,12 +77,17 @@ function getDocumentHeaderMeta(type: string) {
   return { letter: "X", code: "INTERNO" };
 }
 
-export function DocumentPrintModal({ document, onClose }: Props) {
+export function DocumentPrintModal({
+  document,
+  autoPrint = false,
+  onClose,
+}: Props) {
   const [format, setFormat] = useState<"TICKET" | "A4">("TICKET");
   const [printable, setPrintable] = useState<PrintableResponse | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [retryingArca, setRetryingArca] = useState(false);
   const [retryFeedback, setRetryFeedback] = useState<string | null>(null);
+  const hasAutoPrintedRef = useRef(false);
 
   const applyPrintable = useCallback((res: PrintableResponse) => {
     setPrintable(res);
@@ -137,6 +143,17 @@ export function DocumentPrintModal({ document, onClose }: Props) {
   const isFiscalWithoutCae = isFiscalDocument && !docData.arcaAuth?.cae;
   const isMockFiscal =
     isFiscalDocument && docData.arcaAuth?.environment === "MOCK";
+
+  useEffect(() => {
+    if (!autoPrint || !printable || isFiscalWithoutCae || hasAutoPrintedRef.current) {
+      return;
+    }
+    hasAutoPrintedRef.current = true;
+    const timer = window.setTimeout(() => {
+      window.print();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [autoPrint, printable, isFiscalWithoutCae]);
 
   const handleRetryArca = async () => {
     setRetryingArca(true);
