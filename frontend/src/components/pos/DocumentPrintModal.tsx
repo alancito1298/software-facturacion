@@ -271,11 +271,11 @@ export function DocumentPrintModal({
   const modalContent = (
     <div
       id="document-print-portal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:block print:bg-white print:p-0"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 sm:p-4 print:static print:block print:bg-white print:p-0"
     >
       <style>{dynamicPrintCss}</style>
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-xl print:max-h-none print:max-w-none print:rounded-none print:border-0 print:shadow-none">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3 print:hidden">
+      <div className="flex max-h-[94dvh] w-full max-w-3xl flex-col rounded-2xl border border-zinc-200 bg-white shadow-xl print:max-h-none print:max-w-none print:rounded-none print:border-0 print:shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2.5 sm:px-5 sm:py-3 print:hidden">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -444,7 +444,7 @@ export function DocumentPrintModal({
           </div>
         )}
 
-        <div className="overflow-y-auto p-6 print:overflow-visible print:p-0">
+        <div className="overflow-auto p-3 sm:p-6 print:overflow-visible print:p-0">
           <div
             ref={contentRef}
             style={{ borderColor: primaryColor }}
@@ -453,7 +453,7 @@ export function DocumentPrintModal({
                 ? "max-w-[260px] text-[11px] print:w-[58mm] print:max-w-[58mm] print:text-[10px]"
                 : format === "TICKET_80"
                   ? "max-w-[340px] text-xs print:w-[80mm] print:max-w-[80mm] print:text-[11px]"
-                  : "max-w-2xl text-sm print:max-w-none print:w-full"
+                  : "min-w-[460px] max-w-2xl text-sm sm:min-w-0 print:min-w-0 print:max-w-none print:w-full"
             }`}
           >
             <div style={{ backgroundColor: accentColor }} className="h-1.5 w-full print:hidden" />

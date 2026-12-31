@@ -39,6 +39,31 @@ export interface AuthResponse {
   user: AuthUser;
 }
 
+export interface RegisterPayload {
+  fullName: string;
+  username: string;
+  email: string;
+  password: string;
+  businessName: string;
+  tradeName?: string;
+  cuit: string;
+  ivaCondition: "MONOTRIBUTISTA" | "RESPONSABLE_INSCRIPTO";
+  fiscalAddress: string;
+  pointOfSale?: number;
+  grossIncomeNumber?: string;
+  activityStartDate?: string;
+  phone?: string;
+  website?: string;
+  arcaEnvironment?: "MOCK" | "HOMOLOGACION" | "PRODUCCION";
+  allowNegativeStock?: boolean;
+  defaultFormat?: "A4" | "TICKET_80" | "TICKET_58";
+  primaryColor?: string;
+  accentColor?: string;
+  footerText?: string;
+  logoDataUrl?: string;
+  initialCategories?: string[];
+}
+
 export interface Category {
   id: string;
   name: string;

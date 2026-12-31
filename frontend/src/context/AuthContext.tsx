@@ -19,7 +19,12 @@ import {
   setActiveBusinessId,
   storeAuthSession,
 } from "@/lib/api-client";
-import type { AuthResponse, AuthUser, BusinessRecord } from "@/types/api";
+import type {
+  AuthResponse,
+  AuthUser,
+  BusinessRecord,
+  RegisterPayload,
+} from "@/types/api";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -30,6 +35,7 @@ interface AuthContextValue {
   switchBusiness: (businessId: string) => void;
   refreshBusinesses: () => Promise<void>;
   login: (identifier: string, password: string) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -145,6 +151,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadBusinesses, router],
   );
 
+  const register = useCallback(
+    async (payload: RegisterPayload) => {
+      const session = await apiFetch<AuthResponse>("/auth/register", {
+        method: "POST",
+        skipAuth: true,
+        body: JSON.stringify(payload),
+      });
+      storeAuthSession(session);
+      setUser(session.user);
+      if (session.user.businessId) {
+        setActiveBusinessId(session.user.businessId);
+        setActiveBusinessIdState(session.user.businessId);
+      }
+      await loadBusinesses(session.user);
+      router.replace("/");
+    },
+    [loadBusinesses, router],
+  );
+
   const logout = useCallback(async () => {
     const { refreshToken } = getStoredTokens();
     try {
@@ -185,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         switchBusiness,
         refreshBusinesses,
         login,
+        register,
         logout,
       }}
     >

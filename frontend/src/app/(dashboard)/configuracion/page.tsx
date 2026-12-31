@@ -440,7 +440,7 @@ export default function ConfiguracionPage() {
 
       {/* Tabla de datos de perfiles AFIP / ARCA */}
       <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3.5 sm:px-6 sm:py-4">
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-700">
               Tabla de Perfiles AFIP / ARCA
@@ -644,7 +644,7 @@ export default function ConfiguracionPage() {
       </section>
 
       {/* Herramienta de Prueba de Padrón AFIP */}
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6">
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-6">
         <div className="mb-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-700">
             Prueba de Padrón AFIP (ws_sr_padron_a5)

@@ -53,10 +53,10 @@ export default function DashboardHomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+    <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
             Resumen del día
           </h1>
           <p className="text-sm text-zinc-500">
@@ -65,7 +65,7 @@ export default function DashboardHomePage() {
         </div>
         <Link
           href="/pos"
-          className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 sm:w-auto sm:py-2"
         >
           Abrir Punto de Venta
           <ArrowRight className="h-4 w-4" />
@@ -120,27 +120,27 @@ export default function DashboardHomePage() {
         </div>
       )}
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-zinc-200 bg-white p-5">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
           <div className="flex items-center justify-between text-zinc-600">
             <span className="text-xs font-bold uppercase">
               Productos activos
             </span>
-            <Package className="h-5 w-5" />
+            <Package className="h-5 w-5 shrink-0" />
           </div>
-          <p className="mt-2 text-3xl font-extrabold text-zinc-950">
+          <p className="mt-2 text-2xl font-extrabold text-zinc-950 sm:text-3xl">
             {summary.totalActiveProducts}
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5">
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
           <div className="flex items-center justify-between text-zinc-600">
             <span className="text-xs font-bold uppercase">Stock bajo</span>
             <AlertTriangle
-              className={`h-5 w-5 ${summary.lowStockCount > 0 ? "text-amber-600" : ""}`}
+              className={`h-5 w-5 shrink-0 ${summary.lowStockCount > 0 ? "text-amber-600" : ""}`}
             />
           </div>
-          <p className="mt-2 text-3xl font-extrabold text-zinc-950">
+          <p className="mt-2 text-2xl font-extrabold text-zinc-950 sm:text-3xl">
             {summary.lowStockCount}
           </p>
           <p className="mt-1 text-xs font-medium text-zinc-600">
@@ -148,12 +148,12 @@ export default function DashboardHomePage() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5">
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
           <div className="flex items-center justify-between text-zinc-600">
             <span className="text-xs font-bold uppercase">Ventas de hoy</span>
-            <Receipt className="h-5 w-5" />
+            <Receipt className="h-5 w-5 shrink-0" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-zinc-950">
+          <p className="mt-2 break-words text-xl font-extrabold text-zinc-950 sm:text-2xl">
             {formatARS(summary.todaySalesTotal)}
           </p>
           <p className="mt-1 text-xs font-medium text-zinc-600">
@@ -161,12 +161,12 @@ export default function DashboardHomePage() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-5">
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
           <div className="flex items-center justify-between text-zinc-600">
             <span className="text-xs font-bold uppercase">Estado ARCA</span>
-            <ShieldCheck className="h-5 w-5 text-emerald-700" />
+            <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-700" />
           </div>
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-white">
               {summary.arca.environment}
             </span>
@@ -182,8 +182,8 @@ export default function DashboardHomePage() {
         </div>
       </div>
 
-      <section className="rounded-xl border border-zinc-200 bg-white">
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+      <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3.5 sm:px-5 sm:py-4">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">
               Alertas de stock mínimo
@@ -201,44 +201,72 @@ export default function DashboardHomePage() {
         </div>
 
         {summary.lowStockTopAlerts.length === 0 ? (
-          <div className="p-8 text-center text-sm text-zinc-500">
+          <div className="p-6 text-center text-sm text-zinc-500 sm:p-8">
             No hay artículos con stock por debajo del mínimo configurado.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
-                <tr>
-                  <th className="px-5 py-3">SKU</th>
-                  <th className="px-5 py-3">Producto</th>
-                  <th className="px-5 py-3">Rubro</th>
-                  <th className="px-5 py-3 text-right">Stock actual</th>
-                  <th className="px-5 py-3 text-right">Mínimo</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {summary.lowStockTopAlerts.map((item) => (
-                  <tr key={item.id} className="hover:bg-zinc-50">
-                    <td className="px-5 py-3 font-mono text-xs text-zinc-600">
-                      {item.sku}
-                    </td>
-                    <td className="px-5 py-3 font-medium text-zinc-900">
-                      {item.name}
-                    </td>
-                    <td className="px-5 py-3 text-zinc-500">
-                      {item.category?.name ?? "—"}
-                    </td>
-                    <td className="px-5 py-3 text-right font-semibold text-red-600">
-                      {item.currentStock}
-                    </td>
-                    <td className="px-5 py-3 text-right text-zinc-600">
-                      {item.minStock}
-                    </td>
+          <>
+            {/* Vista tarjetas en móvil */}
+            <div className="divide-y divide-zinc-200 md:hidden">
+              {summary.lowStockTopAlerts.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start justify-between gap-3 p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-zinc-900">{item.name}</p>
+                    <p className="mt-0.5 font-mono text-xs text-zinc-500">
+                      {item.sku} · {item.category?.name ?? "Sin rubro"}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-bold text-red-600">
+                      {item.currentStock} u.
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      Mín: {item.minStock}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Vista tabla en tablet/escritorio */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
+                  <tr>
+                    <th className="px-5 py-3">SKU</th>
+                    <th className="px-5 py-3">Producto</th>
+                    <th className="px-5 py-3">Rubro</th>
+                    <th className="px-5 py-3 text-right">Stock actual</th>
+                    <th className="px-5 py-3 text-right">Mínimo</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {summary.lowStockTopAlerts.map((item) => (
+                    <tr key={item.id} className="hover:bg-zinc-50">
+                      <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-zinc-600">
+                        {item.sku}
+                      </td>
+                      <td className="px-5 py-3 font-medium text-zinc-900">
+                        {item.name}
+                      </td>
+                      <td className="px-5 py-3 text-zinc-500">
+                        {item.category?.name ?? "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-red-600">
+                        {item.currentStock}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 text-right text-zinc-600">
+                        {item.minStock}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

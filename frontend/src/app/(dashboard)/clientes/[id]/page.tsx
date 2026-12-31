@@ -117,7 +117,7 @@ export default function ClienteAccountPage({
             setAmount(balance > 0 ? String(balance) : "");
             setShowPayModal(true);
           }}
-          className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 sm:w-auto sm:py-2"
         >
           <PlusCircle className="h-4 w-4" />
           Registrar pago (Recibo)
@@ -156,69 +156,116 @@ export default function ClienteAccountPage({
       </div>
 
       <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <div className="border-b border-zinc-200 px-5 py-3">
+        <div className="border-b border-zinc-200 px-4 py-3 sm:px-5">
           <h2 className="text-sm font-semibold text-zinc-900">
             Movimientos de Cuenta Corriente
           </h2>
         </div>
 
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
-            <tr>
-              <th className="px-4 py-3">Fecha</th>
-              <th className="px-4 py-3">Detalle</th>
-              <th className="px-4 py-3">Operador</th>
-              <th className="px-4 py-3 text-right">Importe</th>
-              <th className="px-4 py-3 text-right">Saldo</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {statement.movements.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="p-8 text-center text-zinc-500">
-                  Sin movimientos registrados.
-                </td>
-              </tr>
-            ) : (
-              statement.movements.map((mov) => {
+        {/* Vista tarjetas en móvil */}
+        <div className="md:hidden">
+          {statement.movements.length === 0 ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              Sin movimientos registrados.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200">
+              {statement.movements.map((mov) => {
                 const delta = Number(mov.amountDelta);
                 return (
-                  <tr key={mov.id} className="hover:bg-zinc-50">
-                    <td className="px-4 py-3 text-xs text-zinc-500">
-                      {formatDateTime(mov.createdAt)}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-900">
-                      <p className="font-medium">{mov.description}</p>
-                      {mov.payment?.reference && (
-                        <p className="text-xs text-zinc-500">
-                          Ref: {mov.payment.reference}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-zinc-500">
-                      {mov.user.username}
-                    </td>
-                    <td
-                      className={`px-4 py-3 text-right font-semibold ${
-                        delta > 0 ? "text-red-600" : "text-emerald-700"
-                      }`}
-                    >
-                      {delta > 0 ? `+${formatARS(delta)}` : formatARS(delta)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium text-zinc-900">
-                      {formatARS(mov.balanceAfter)}
-                    </td>
-                  </tr>
+                  <div key={mov.id} className="space-y-1.5 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium text-zinc-900">
+                        {mov.description}
+                      </p>
+                      <span
+                        className={`shrink-0 font-bold ${
+                          delta > 0 ? "text-red-600" : "text-emerald-700"
+                        }`}
+                      >
+                        {delta > 0 ? `+${formatARS(delta)}` : formatARS(delta)}
+                      </span>
+                    </div>
+                    {mov.payment?.reference && (
+                      <p className="text-xs text-zinc-500">
+                        Ref: {mov.payment.reference}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+                      <span>
+                        {formatDateTime(mov.createdAt)} · {mov.user.username}
+                      </span>
+                      <span className="font-semibold text-zinc-800">
+                        Saldo: {formatARS(mov.balanceAfter)}
+                      </span>
+                    </div>
+                  </div>
                 );
-              })
-            )}
-          </tbody>
-        </table>
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Vista tabla en tablet y escritorio */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
+              <tr>
+                <th className="px-4 py-3">Fecha</th>
+                <th className="px-4 py-3">Detalle</th>
+                <th className="px-4 py-3">Operador</th>
+                <th className="px-4 py-3 text-right">Importe</th>
+                <th className="px-4 py-3 text-right">Saldo</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {statement.movements.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-8 text-center text-zinc-500">
+                    Sin movimientos registrados.
+                  </td>
+                </tr>
+              ) : (
+                statement.movements.map((mov) => {
+                  const delta = Number(mov.amountDelta);
+                  return (
+                    <tr key={mov.id} className="hover:bg-zinc-50">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-500">
+                        {formatDateTime(mov.createdAt)}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-900">
+                        <p className="font-medium">{mov.description}</p>
+                        {mov.payment?.reference && (
+                          <p className="text-xs text-zinc-500">
+                            Ref: {mov.payment.reference}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-zinc-500">
+                        {mov.user.username}
+                      </td>
+                      <td
+                        className={`whitespace-nowrap px-4 py-3 text-right font-semibold ${
+                          delta > 0 ? "text-red-600" : "text-emerald-700"
+                        }`}
+                      >
+                        {delta > 0 ? `+${formatARS(delta)}` : formatARS(delta)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-zinc-900">
+                        {formatARS(mov.balanceAfter)}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {showPayModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 Registrar pago en cuenta corriente

@@ -692,80 +692,86 @@ export default function PosPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
       {/* Métricas en vivo del Punto de Venta */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="flex items-center justify-between text-zinc-600">
-            <span className="text-xs font-bold uppercase">Vendido hoy</span>
-            <Receipt className="h-4 w-4 text-emerald-700" />
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-zinc-600">
+            <span className="truncate text-xs font-bold uppercase">
+              Vendido hoy
+            </span>
+            <Receipt className="h-4 w-4 shrink-0 text-emerald-700" />
           </div>
-          <p className="mt-1.5 text-2xl font-extrabold text-emerald-800">
+          <p className="mt-1 break-words text-lg font-extrabold text-emerald-800 sm:mt-1.5 sm:text-2xl">
             {formatARS(todaySalesTotal)}
           </p>
           <p className="mt-0.5 text-xs font-medium text-zinc-600">
             {todaySalesCount} {todaySalesCount === 1 ? "venta" : "ventas"} ·{" "}
-            {todayMetrics?.budgetsCount ?? 0} presupuestos
+            {todayMetrics?.budgetsCount ?? 0} presup.
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="flex items-center justify-between text-zinc-600">
-            <span className="text-xs font-bold uppercase">Ticket promedio</span>
-            <TrendingUp className="h-4 w-4 text-slate-800" />
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-zinc-600">
+            <span className="truncate text-xs font-bold uppercase">
+              Ticket prom.
+            </span>
+            <TrendingUp className="h-4 w-4 shrink-0 text-slate-800" />
           </div>
-          <p className="mt-1.5 text-2xl font-extrabold text-zinc-950">
+          <p className="mt-1 break-words text-lg font-extrabold text-zinc-950 sm:mt-1.5 sm:text-2xl">
             {formatARS(avgTicket)}
           </p>
           <p className="mt-0.5 text-xs font-medium text-zinc-600">
-            Carrito actual: {cart.length} art. ({cartUnitsCount} u.)
+            Carrito: {cart.length} art. ({cartUnitsCount} u.)
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="flex items-center justify-between text-zinc-600">
-            <span className="text-xs font-bold uppercase">
-              Efectivo en caja
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-zinc-600">
+            <span className="truncate text-xs font-bold uppercase">
+              Efectivo caja
             </span>
-            <Wallet className="h-4 w-4 text-emerald-700" />
+            <Wallet className="h-4 w-4 shrink-0 text-emerald-700" />
           </div>
-          <p className="mt-1.5 text-2xl font-extrabold text-zinc-950">
+          <p className="mt-1 break-words text-lg font-extrabold text-zinc-950 sm:mt-1.5 sm:text-2xl">
             {formatARS(todayMetrics?.expectedCash ?? 0)}
           </p>
-          <p className="mt-0.5 text-xs font-medium text-zinc-600">
-            Ventas efvo: {formatARS(todayMetrics?.cashSalesTotal ?? 0)}
+          <p className="mt-0.5 truncate text-xs font-medium text-zinc-600">
+            Efvo: {formatARS(todayMetrics?.cashSalesTotal ?? 0)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="flex items-center justify-between text-zinc-600">
-            <span className="text-xs font-bold uppercase">
-              Digital / Cta. Cte.
+        <div className="rounded-xl border border-zinc-200 bg-white p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-1 text-zinc-600">
+            <span className="truncate text-xs font-bold uppercase">
+              Digital / Cta.
             </span>
-            <CreditCard className="h-4 w-4 text-amber-700" />
+            <CreditCard className="h-4 w-4 shrink-0 text-amber-700" />
           </div>
-          <p className="mt-1.5 text-2xl font-extrabold text-zinc-950">
+          <p className="mt-1 break-words text-lg font-extrabold text-zinc-950 sm:mt-1.5 sm:text-2xl">
             {formatARS(todayDigitalTotal)}
           </p>
-          <p className="mt-0.5 text-xs font-medium text-zinc-600">
-            Transf/Tarj · Cta. Cte.:{" "}
-            {formatARS(todayMetrics?.currentAccountTotal ?? 0)}
+          <p className="mt-0.5 truncate text-xs font-medium text-zinc-600">
+            Cta. Cte.: {formatARS(todayMetrics?.currentAccountTotal ?? 0)}
           </p>
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
         {/* Columna izquierda: Escaneo + Carrito */}
-      <div className="space-y-4 lg:col-span-2">
-        <div className="flex items-center justify-between">
+      <div className="min-w-0 space-y-4 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+            <h1 className="text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
               Punto de Venta (POS)
             </h1>
             <p className="text-xs text-zinc-500">
-              Lector USB activo ·{" "}
-              <kbd className="rounded bg-zinc-200 px-1 py-0.5">F2</kbd> Buscar ·{" "}
-              <kbd className="rounded bg-zinc-200 px-1 py-0.5">F8</kbd> Emitir
+              Lector USB activo{" "}
+              <span className="hidden sm:inline">
+                · <kbd className="rounded bg-zinc-200 px-1 py-0.5">F2</kbd>{" "}
+                Buscar ·{" "}
+                <kbd className="rounded bg-zinc-200 px-1 py-0.5">F8</kbd> Emitir
+              </span>
             </p>
           </div>
         </div>
@@ -838,7 +844,7 @@ export default function PosPage() {
             <Barcode className="pointer-events-none absolute top-2.5 right-3 h-4 w-4 text-zinc-400" />
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <select
               aria-label="Filtrar por categoría"
               value={selectedCategoryId}
@@ -846,7 +852,7 @@ export default function PosPage() {
                 setSelectedCategoryId(e.target.value);
                 if (e.target.value) setDropdownOpen(true);
               }}
-              className="min-w-[180px] flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 outline-none focus:border-zinc-900"
+              className="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-900 sm:min-w-[160px] sm:flex-1 sm:py-1.5"
             >
               <option value="">Todas las categorías</option>
               {categories.map((cat) => (
@@ -863,7 +869,7 @@ export default function PosPage() {
                 setSelectedSupplierId(e.target.value);
                 if (e.target.value) setDropdownOpen(true);
               }}
-              className="min-w-[180px] flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 outline-none focus:border-zinc-900"
+              className="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-900 sm:min-w-[160px] sm:flex-1 sm:py-1.5"
             >
               <option value="">Todos los proveedores</option>
               {suppliers.map((sup) => (
@@ -906,13 +912,13 @@ export default function PosPage() {
                           type="button"
                           onMouseEnter={() => setHighlightedIndex(idx)}
                           onClick={() => addProductToCart(p)}
-                          className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm transition ${
+                          className={`flex w-full flex-col gap-2 px-3 py-2.5 text-left text-sm transition sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${
                             isHighlighted ? "bg-zinc-100" : "hover:bg-zinc-50"
                           }`}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="truncate font-medium text-zinc-900">
+                              <p className="font-medium text-zinc-900 sm:truncate">
                                 {renderHighlighted(p.name)}
                               </p>
                               {p.brand && (
@@ -926,7 +932,7 @@ export default function PosPage() {
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 font-mono text-xs text-zinc-500">
+                            <p className="mt-0.5 break-all font-mono text-xs text-zinc-500">
                               {renderHighlighted(p.sku)}
                               {p.barcode ? ` · ${p.barcode}` : ""} ·{" "}
                               {(() => {
@@ -952,7 +958,7 @@ export default function PosPage() {
                               })()}
                             </p>
                           </div>
-                          <div className="flex shrink-0 items-center gap-2.5">
+                          <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
                             <span className="text-base font-bold text-zinc-950">
                               {formatARS(p.salePrice)}
                             </span>
@@ -964,12 +970,14 @@ export default function PosPage() {
                       );
                     })}
                   </div>
-                  <div className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50 px-3 py-1.5 text-[11px] text-zinc-500">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 bg-zinc-50 px-3 py-1.5 text-[11px] text-zinc-500">
                     <span>
                       Mostrando {visibleSearchResults.length} de {searchTotal}{" "}
                       {searchTotal === 1 ? "resultado" : "resultados"}
                     </span>
-                    <span>↑↓ navegar · Enter agregar · Esc cerrar</span>
+                    <span className="hidden sm:inline">
+                      ↑↓ navegar · Enter agregar · Esc cerrar
+                    </span>
                   </div>
                 </>
               ) : searching ? (
@@ -998,195 +1006,393 @@ export default function PosPage() {
         )}
 
         <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
-              <tr>
-                <th className="px-4 py-3">Producto</th>
-                <th className="px-4 py-3 text-center">Cantidad</th>
-                <th className="px-4 py-3 text-right">Precio Unit.</th>
-                <th className="px-4 py-3 text-right">Subtotal</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {cart.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="p-12 text-center text-zinc-400">
-                    <ShoppingCart className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                    Escaneá o buscá un artículo para iniciar la venta.
-                  </td>
-                </tr>
-              ) : (
-                cart.map((line) => {
+          {/* Vista tarjetas táctiles en móvil */}
+          <div className="md:hidden">
+            {cart.length === 0 ? (
+              <div className="p-8 text-center text-zinc-400">
+                <ShoppingCart className="mx-auto mb-2 h-8 w-8 opacity-40" />
+                Escaneá o buscá un artículo para iniciar la venta.
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-200">
+                {cart.map((line) => {
                   const remainingStock = affectsStock
                     ? line.product.currentStock - line.quantity
                     : line.product.currentStock;
 
                   return (
-                  <tr key={line.product.id}>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-zinc-900">
-                        {line.product.name}
-                      </p>
-                      <p className="font-mono text-xs text-zinc-500">
-                        {line.product.sku} ·{" "}
-                        {affectsStock ? (
-                          <span
-                            className={
-                              remainingStock < 0
-                                ? "font-bold text-red-700"
-                                : remainingStock <= line.product.minStock
-                                  ? "font-semibold text-amber-700"
-                                  : "font-semibold text-emerald-700"
-                            }
-                          >
-                            Stock: {line.product.currentStock} →{" "}
-                            {remainingStock} u.
-                          </span>
-                        ) : (
-                          <span>
-                            Stock: {line.product.currentStock} u. (Presupuesto:
-                            no descuenta)
-                          </span>
-                        )}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center justify-center gap-2">
+                    <div key={line.product.id} className="space-y-3 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-zinc-900">
+                            {line.product.name}
+                          </p>
+                          <p className="font-mono text-xs text-zinc-500">
+                            {line.product.sku} ·{" "}
+                            {affectsStock ? (
+                              <span
+                                className={
+                                  remainingStock < 0
+                                    ? "font-bold text-red-700"
+                                    : remainingStock <= line.product.minStock
+                                      ? "font-semibold text-amber-700"
+                                      : "font-semibold text-emerald-700"
+                                }
+                              >
+                                Stock: {line.product.currentStock} →{" "}
+                                {remainingStock} u.
+                              </span>
+                            ) : (
+                              <span>
+                                Stock: {line.product.currentStock} u.
+                              </span>
+                            )}
+                          </p>
+                        </div>
                         <button
                           type="button"
-                          aria-label="Restar cantidad"
-                          onClick={() => {
-                            setFeedback(null);
+                          aria-label="Quitar producto"
+                          onClick={() =>
                             setCart((prev) =>
-                              prev
-                                .map((l) =>
-                                  l.product.id === line.product.id
-                                    ? { ...l, quantity: l.quantity - 1 }
-                                    : l,
-                                )
-                                .filter((l) => l.quantity > 0),
-                            );
-                          }}
-                          className="rounded-lg border-2 border-zinc-400 bg-zinc-50 p-2 text-zinc-900 hover:bg-zinc-200"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-                        <input
-                          type="number"
-                          min="1"
-                          max={affectsStock ? line.product.currentStock : undefined}
-                          value={line.quantity}
-                          onChange={(e) => {
-                            const parsed = Math.max(
-                              1,
-                              Number(e.target.value) || 1,
-                            );
-                            if (
-                              affectsStock &&
-                              parsed > line.product.currentStock
-                            ) {
-                              setFeedback({
-                                type: "error",
-                                text: `Stock insuficiente para "${line.product.name}". Máximo disponible: ${line.product.currentStock} u.`,
-                              });
-                              return;
-                            }
-                            setFeedback(null);
-                            setCart((prev) =>
-                              prev.map((l) =>
-                                l.product.id === line.product.id
-                                  ? { ...l, quantity: parsed }
-                                  : l,
+                              prev.filter(
+                                (l) => l.product.id !== line.product.id,
                               ),
-                            );
-                          }}
-                          className="w-16 rounded-lg border-2 border-zinc-400 py-1.5 text-center text-base font-bold text-zinc-950"
-                        />
-                        <button
-                          type="button"
-                          aria-label="Sumar cantidad"
-                          disabled={
-                            affectsStock &&
-                            line.quantity >= line.product.currentStock
+                            )
                           }
-                          onClick={() => {
-                            if (
-                              affectsStock &&
-                              line.quantity + 1 > line.product.currentStock
-                            ) {
-                              setFeedback({
-                                type: "error",
-                                text: `Stock insuficiente para "${line.product.name}". Máximo disponible: ${line.product.currentStock} u.`,
-                              });
-                              return;
-                            }
-                            setFeedback(null);
-                            setCart((prev) =>
-                              prev.map((l) =>
-                                l.product.id === line.product.id
-                                  ? { ...l, quantity: l.quantity + 1 }
-                                  : l,
-                              ),
-                            );
-                          }}
-                          className="rounded-lg border-2 border-zinc-400 bg-zinc-50 p-2 text-zinc-900 hover:bg-zinc-200 disabled:opacity-40"
+                          className="shrink-0 rounded-lg border border-transparent p-1.5 text-zinc-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                         >
-                          <Plus className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={line.unitPrice}
-                        onChange={(e) => {
-                          const price = Math.max(
-                            0,
-                            Number(e.target.value) || 0,
-                          );
-                          setCart((prev) =>
-                            prev.map((l) =>
-                              l.product.id === line.product.id
-                                ? { ...l, unitPrice: price }
-                                : l,
-                            ),
-                          );
-                        }}
-                        className="w-28 rounded-lg border-2 border-zinc-400 px-2.5 py-1.5 text-right text-sm font-bold text-zinc-950"
-                      />
-                    </td>
-                    <td className="px-4 py-3.5 text-right text-base font-bold text-zinc-950">
-                      {formatARS(line.quantity * line.unitPrice)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <button
-                        type="button"
-                        aria-label="Quitar producto"
-                        onClick={() =>
-                          setCart((prev) =>
-                            prev.filter((l) => l.product.id !== line.product.id),
-                          )
-                        }
-                        className="rounded-lg border border-transparent p-2 text-zinc-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="h-5 w-5" />
-                      </button>
+
+                      <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                          <span className="mb-1 block text-[11px] font-semibold uppercase text-zinc-500">
+                            Cantidad
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label="Restar cantidad"
+                              onClick={() => {
+                                setFeedback(null);
+                                setCart((prev) =>
+                                  prev
+                                    .map((l) =>
+                                      l.product.id === line.product.id
+                                        ? { ...l, quantity: l.quantity - 1 }
+                                        : l,
+                                    )
+                                    .filter((l) => l.quantity > 0),
+                                );
+                              }}
+                              className="rounded-lg border-2 border-zinc-400 bg-zinc-50 p-2 text-zinc-900 hover:bg-zinc-200"
+                            >
+                              <Minus className="h-4 w-4" />
+                            </button>
+                            <input
+                              type="number"
+                              min="1"
+                              max={
+                                affectsStock
+                                  ? line.product.currentStock
+                                  : undefined
+                              }
+                              value={line.quantity}
+                              onChange={(e) => {
+                                const parsed = Math.max(
+                                  1,
+                                  Number(e.target.value) || 1,
+                                );
+                                if (
+                                  affectsStock &&
+                                  parsed > line.product.currentStock
+                                ) {
+                                  setFeedback({
+                                    type: "error",
+                                    text: `Stock insuficiente para "${line.product.name}". Máximo disponible: ${line.product.currentStock} u.`,
+                                  });
+                                  return;
+                                }
+                                setFeedback(null);
+                                setCart((prev) =>
+                                  prev.map((l) =>
+                                    l.product.id === line.product.id
+                                      ? { ...l, quantity: parsed }
+                                      : l,
+                                  ),
+                                );
+                              }}
+                              className="w-14 rounded-lg border-2 border-zinc-400 py-1.5 text-center text-sm font-bold text-zinc-950"
+                            />
+                            <button
+                              type="button"
+                              aria-label="Sumar cantidad"
+                              disabled={
+                                affectsStock &&
+                                line.quantity >= line.product.currentStock
+                              }
+                              onClick={() => {
+                                if (
+                                  affectsStock &&
+                                  line.quantity + 1 > line.product.currentStock
+                                ) {
+                                  setFeedback({
+                                    type: "error",
+                                    text: `Stock insuficiente para "${line.product.name}". Máximo disponible: ${line.product.currentStock} u.`,
+                                  });
+                                  return;
+                                }
+                                setFeedback(null);
+                                setCart((prev) =>
+                                  prev.map((l) =>
+                                    l.product.id === line.product.id
+                                      ? { ...l, quantity: l.quantity + 1 }
+                                      : l,
+                                  ),
+                                );
+                              }}
+                              className="rounded-lg border-2 border-zinc-400 bg-zinc-50 p-2 text-zinc-900 hover:bg-zinc-200 disabled:opacity-40"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="mb-1 block text-[11px] font-semibold uppercase text-zinc-500">
+                            Precio Unit.
+                          </span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={line.unitPrice}
+                            onChange={(e) => {
+                              const price = Math.max(
+                                0,
+                                Number(e.target.value) || 0,
+                              );
+                              setCart((prev) =>
+                                prev.map((l) =>
+                                  l.product.id === line.product.id
+                                    ? { ...l, unitPrice: price }
+                                    : l,
+                                ),
+                              );
+                            }}
+                            className="w-24 rounded-lg border-2 border-zinc-400 px-2 py-1.5 text-right text-sm font-bold text-zinc-950"
+                          />
+                        </div>
+
+                        <div className="ml-auto text-right">
+                          <span className="block text-[11px] font-semibold uppercase text-zinc-500">
+                            Subtotal
+                          </span>
+                          <span className="text-base font-extrabold text-zinc-950">
+                            {formatARS(line.quantity * line.unitPrice)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Vista tabla en tablet y escritorio */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
+                <tr>
+                  <th className="px-4 py-3">Producto</th>
+                  <th className="px-4 py-3 text-center">Cantidad</th>
+                  <th className="px-4 py-3 text-right">Precio Unit.</th>
+                  <th className="px-4 py-3 text-right">Subtotal</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {cart.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-12 text-center text-zinc-400">
+                      <ShoppingCart className="mx-auto mb-2 h-8 w-8 opacity-40" />
+                      Escaneá o buscá un artículo para iniciar la venta.
                     </td>
                   </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  cart.map((line) => {
+                    const remainingStock = affectsStock
+                      ? line.product.currentStock - line.quantity
+                      : line.product.currentStock;
+
+                    return (
+                    <tr key={line.product.id}>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-zinc-900">
+                          {line.product.name}
+                        </p>
+                        <p className="font-mono text-xs text-zinc-500">
+                          {line.product.sku} ·{" "}
+                          {affectsStock ? (
+                            <span
+                              className={
+                                remainingStock < 0
+                                  ? "font-bold text-red-700"
+                                  : remainingStock <= line.product.minStock
+                                    ? "font-semibold text-amber-700"
+                                    : "font-semibold text-emerald-700"
+                              }
+                            >
+                              Stock: {line.product.currentStock} →{" "}
+                              {remainingStock} u.
+                            </span>
+                          ) : (
+                            <span>
+                              Stock: {line.product.currentStock} u. (Presupuesto:
+                              no descuenta)
+                            </span>
+                          )}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            aria-label="Restar cantidad"
+                            onClick={() => {
+                              setFeedback(null);
+                              setCart((prev) =>
+                                prev
+                                  .map((l) =>
+                                    l.product.id === line.product.id
+                                      ? { ...l, quantity: l.quantity - 1 }
+                                      : l,
+                                  )
+                                  .filter((l) => l.quantity > 0),
+                              );
+                            }}
+                            className="rounded-lg border-2 border-zinc-400 bg-zinc-50 p-2 text-zinc-900 hover:bg-zinc-200"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            max={affectsStock ? line.product.currentStock : undefined}
+                            value={line.quantity}
+                            onChange={(e) => {
+                              const parsed = Math.max(
+                                1,
+                                Number(e.target.value) || 1,
+                              );
+                              if (
+                                affectsStock &&
+                                parsed > line.product.currentStock
+                              ) {
+                                setFeedback({
+                                  type: "error",
+                                  text: `Stock insuficiente para "${line.product.name}". Máximo disponible: ${line.product.currentStock} u.`,
+                                });
+                                return;
+                              }
+                              setFeedback(null);
+                              setCart((prev) =>
+                                prev.map((l) =>
+                                  l.product.id === line.product.id
+                                    ? { ...l, quantity: parsed }
+                                    : l,
+                                ),
+                              );
+                            }}
+                            className="w-16 rounded-lg border-2 border-zinc-400 py-1.5 text-center text-base font-bold text-zinc-950"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Sumar cantidad"
+                            disabled={
+                              affectsStock &&
+                              line.quantity >= line.product.currentStock
+                            }
+                            onClick={() => {
+                              if (
+                                affectsStock &&
+                                line.quantity + 1 > line.product.currentStock
+                              ) {
+                                setFeedback({
+                                  type: "error",
+                                  text: `Stock insuficiente para "${line.product.name}". Máximo disponible: ${line.product.currentStock} u.`,
+                                });
+                                return;
+                              }
+                              setFeedback(null);
+                              setCart((prev) =>
+                                prev.map((l) =>
+                                  l.product.id === line.product.id
+                                    ? { ...l, quantity: l.quantity + 1 }
+                                    : l,
+                                ),
+                              );
+                            }}
+                            className="rounded-lg border-2 border-zinc-400 bg-zinc-50 p-2 text-zinc-900 hover:bg-zinc-200 disabled:opacity-40"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={line.unitPrice}
+                          onChange={(e) => {
+                            const price = Math.max(
+                              0,
+                              Number(e.target.value) || 0,
+                            );
+                            setCart((prev) =>
+                              prev.map((l) =>
+                                l.product.id === line.product.id
+                                  ? { ...l, unitPrice: price }
+                                  : l,
+                              ),
+                            );
+                          }}
+                          className="w-28 rounded-lg border-2 border-zinc-400 px-2.5 py-1.5 text-right text-sm font-bold text-zinc-950"
+                        />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right text-base font-bold text-zinc-950">
+                        {formatARS(line.quantity * line.unitPrice)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <button
+                          type="button"
+                          aria-label="Quitar producto"
+                          onClick={() =>
+                            setCart((prev) =>
+                              prev.filter((l) => l.product.id !== line.product.id),
+                            )
+                          }
+                          className="rounded-lg border border-transparent p-2 text-zinc-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 className="h-5 w-5" />
+                        </button>
+                      </td>
+                    </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
       {/* Columna derecha: Cliente, Comprobante, Cobro (simple o combinado) */}
-      <div className="space-y-4">
-        <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5">
+      <div className="min-w-0 space-y-4">
+        <div className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 lg:sticky lg:top-24">
           <div>
             <label className="mb-1 block text-xs font-semibold uppercase text-zinc-500">
               Cliente {documentMode === "FACTURA_ARCA" ? "*" : ""}
@@ -1229,7 +1435,7 @@ export default function PosPage() {
             <label className="mb-1.5 block text-xs font-semibold uppercase text-zinc-500">
               Tipo de comprobante
             </label>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5 min-[380px]:grid-cols-3">
               {(
                 [
                   ["FACTURA_ARCA", "Factura ARCA"],
@@ -1323,7 +1529,7 @@ export default function PosPage() {
               ) : (
                 <div className="space-y-2 rounded-lg bg-zinc-50 p-2.5">
                   {splitPayments.map((line, idx) => (
-                    <div key={line.id} className="flex items-center gap-1.5">
+                    <div key={line.id} className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
                       <select
                         value={line.method}
                         onChange={(e) =>
@@ -1338,7 +1544,7 @@ export default function PosPage() {
                             ),
                           )
                         }
-                        className="flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
+                        className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
                       >
                         <option value="EFECTIVO">Efectivo</option>
                         <option value="TRANSFERENCIA">Transferencia</option>
@@ -1609,11 +1815,11 @@ export default function PosPage() {
               </div>
             )}
 
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-base font-bold uppercase text-zinc-700">
                 Total
               </span>
-              <span className="text-3xl font-extrabold tracking-tight text-zinc-950">
+              <span className="text-2xl font-extrabold tracking-tight text-zinc-950 sm:text-3xl">
                 {formatARS(cartTotal)}
               </span>
             </div>

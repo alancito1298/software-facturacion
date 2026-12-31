@@ -129,8 +129,8 @@ export function ProductRelationsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-2xl rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+      <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold text-zinc-900">
@@ -151,7 +151,7 @@ export function ProductRelationsModal({
           </button>
         </div>
 
-        <div className="mb-4 flex gap-2 border-b border-zinc-200 pb-2">
+        <div className="mb-4 flex flex-wrap gap-2 border-b border-zinc-200 pb-2">
           <button
             type="button"
             onClick={() => setTab("suppliers")}

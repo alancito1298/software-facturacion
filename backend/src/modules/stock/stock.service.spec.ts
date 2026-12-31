@@ -36,8 +36,15 @@ describe('StockService', () => {
     const auditService = {
       log: vi.fn().mockResolvedValue(undefined),
     };
+    const tenantContext = {
+      getBusinessId: vi.fn().mockReturnValue('biz-main'),
+    };
 
-    const service = new StockService(prisma as never, auditService as never);
+    const service = new StockService(
+      prisma as never,
+      auditService as never,
+      tenantContext as never,
+    );
     return { service, tx, auditService };
   };
 

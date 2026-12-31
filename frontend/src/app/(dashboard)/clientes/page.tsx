@@ -227,8 +227,8 @@ export default function ClientesPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3">
-        <div className="relative flex-1 min-w-[260px]">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 sm:gap-3">
+        <div className="relative w-full min-w-0 sm:min-w-[240px] sm:flex-1">
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
           <input
             value={search}
@@ -240,7 +240,7 @@ export default function ClientesPage() {
         <button
           type="button"
           onClick={() => setWithDebt((prev) => !prev)}
-          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+          className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition sm:w-auto ${
             withDebt
               ? "border-red-500 bg-red-50 text-red-700"
               : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
@@ -254,7 +254,7 @@ export default function ClientesPage() {
           <button
             type="button"
             onClick={() => setAllBusinesses((prev) => !prev)}
-            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition sm:w-auto ${
               allBusinesses
                 ? "border-slate-900 bg-slate-900 text-amber-300"
                 : "border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50"
@@ -269,7 +269,101 @@ export default function ClientesPage() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-left text-sm">
+        {/* Vista tarjetas en móvil */}
+        <div className="md:hidden">
+          {loading ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              Cargando clientes...
+            </p>
+          ) : customers.length === 0 ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              No se encontraron clientes.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200">
+              {customers.map((c) => {
+                const balance = Number(c.currentBalance);
+                return (
+                  <div key={c.id} className="space-y-2.5 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-semibold text-zinc-900">
+                            {c.businessName}
+                          </p>
+                          {allBusinesses && c.business && (
+                            <span className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                              <Building2 className="h-3 w-3" />
+                              {c.business.name}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-500">
+                          {c.fiscalAddress ?? "Sin domicilio cargado"}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 text-sm font-extrabold ${
+                          balance > 0 ? "text-red-600" : "text-emerald-700"
+                        }`}
+                      >
+                        {formatARS(balance)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-600">
+                      <span className="font-mono">
+                        {c.docType === "SIN_IDENTIFICAR"
+                          ? "Sin identificar"
+                          : `${c.docType} ${
+                              c.docType === "CUIT" || c.docType === "CUIL"
+                                ? formatCuit(c.docNumber)
+                                : (c.docNumber ?? "")
+                            }`}
+                      </span>
+                      <span>· {IVA_LABELS[c.ivaCondition]}</span>
+                      <span>
+                        · Límite:{" "}
+                        {c.creditLimit !== null
+                          ? formatARS(c.creditLimit)
+                          : "Sin límite"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      {!c.isGenericFinal && (
+                        <Link
+                          href={`/clientes/${c.id}`}
+                          onClick={() => {
+                            if (isAdmin && c.businessId) {
+                              switchBusiness(c.businessId);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100"
+                        >
+                          Cta. Cte.
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openModal(c)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Editar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Vista tabla en tablet y escritorio */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-left text-sm">
           <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
             <tr>
               <th className="px-4 py-3">Cliente</th>
@@ -371,11 +465,12 @@ export default function ClientesPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {modalCustomer !== undefined && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 {modalCustomer ? "Editar cliente" : "Nuevo cliente"}
@@ -412,20 +507,20 @@ export default function ClientesPage() {
                   <label className="mb-1 block text-xs font-medium text-zinc-700">
                     Número (sin guiones)
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       disabled={docType === "SIN_IDENTIFICAR"}
                       value={docNumber}
                       onChange={(e) => setDocNumber(e.target.value)}
                       placeholder="20111111112"
-                      className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono disabled:bg-zinc-100"
+                      className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono disabled:bg-zinc-100"
                     />
                     {docType === "CUIT" && (
                       <button
                         type="button"
                         disabled={padronLoading}
                         onClick={() => void handlePadronLookup()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
                       >
                         <Building2 className="h-3.5 w-3.5" />
                         {padronLoading ? "Buscando..." : "Padrón ARCA"}

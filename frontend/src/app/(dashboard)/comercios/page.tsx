@@ -128,7 +128,7 @@ export default function ComerciosPage() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {businesses.map((biz) => {
           const isCurrent = activeBusiness?.id === biz.id;
           return (
@@ -243,8 +243,8 @@ export default function ComerciosPage() {
       </div>
 
       {modalBiz !== undefined && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-zinc-950">
                 {modalBiz ? "Editar comercio" : "Nuevo comercio aislado"}

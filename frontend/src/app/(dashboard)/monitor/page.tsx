@@ -241,13 +241,13 @@ export default function AdminMonitorPage() {
           )}
 
           {/* KPIs Consolidados Globales */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <div className="rounded-xl border border-zinc-200 bg-white p-4">
-              <div className="flex items-center justify-between text-zinc-600">
-                <span className="text-xs font-bold uppercase">Comercios</span>
-                <Building2 className="h-4 w-4" />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-1 text-zinc-600">
+                <span className="truncate text-xs font-bold uppercase">Comercios</span>
+                <Building2 className="h-4 w-4 shrink-0" />
               </div>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-950">
+              <p className="mt-2 text-2xl font-extrabold text-zinc-950 sm:text-3xl">
                 {data.totals.activeBusinesses}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -255,12 +255,12 @@ export default function AdminMonitorPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-4">
-              <div className="flex items-center justify-between text-zinc-600">
-                <span className="text-xs font-bold uppercase">Ventas Hoy</span>
-                <Receipt className="h-4 w-4 text-emerald-700" />
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-1 text-zinc-600">
+                <span className="truncate text-xs font-bold uppercase">Ventas Hoy</span>
+                <Receipt className="h-4 w-4 shrink-0 text-emerald-700" />
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-emerald-800">
+              <p className="mt-2 break-words text-lg font-extrabold text-emerald-800 sm:text-2xl">
                 {formatARS(data.totals.todaySalesTotal)}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -268,12 +268,12 @@ export default function AdminMonitorPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-4">
-              <div className="flex items-center justify-between text-zinc-600">
-                <span className="text-xs font-bold uppercase">Ventas Mes</span>
-                <Receipt className="h-4 w-4 text-slate-800" />
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-1 text-zinc-600">
+                <span className="truncate text-xs font-bold uppercase">Ventas Mes</span>
+                <Receipt className="h-4 w-4 shrink-0 text-slate-800" />
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-zinc-950">
+              <p className="mt-2 break-words text-lg font-extrabold text-zinc-950 sm:text-2xl">
                 {formatARS(data.totals.monthSalesTotal)}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -281,15 +281,15 @@ export default function AdminMonitorPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-4">
-              <div className="flex items-center justify-between text-zinc-600">
-                <span className="text-xs font-bold uppercase">Sin CAE ARCA</span>
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-1 text-zinc-600">
+                <span className="truncate text-xs font-bold uppercase">Sin CAE ARCA</span>
                 <ShieldAlert
-                  className={`h-4 w-4 ${data.totals.pendingArcaCount > 0 ? "text-red-600" : "text-emerald-600"}`}
+                  className={`h-4 w-4 shrink-0 ${data.totals.pendingArcaCount > 0 ? "text-red-600" : "text-emerald-600"}`}
                 />
               </div>
               <p
-                className={`mt-2 text-3xl font-extrabold ${
+                className={`mt-2 text-2xl font-extrabold sm:text-3xl ${
                   data.totals.pendingArcaCount > 0
                     ? "text-red-700"
                     : "text-emerald-700"
@@ -304,12 +304,12 @@ export default function AdminMonitorPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-4">
-              <div className="flex items-center justify-between text-zinc-600">
-                <span className="text-xs font-bold uppercase">Ctas. Ctes.</span>
-                <Wallet className="h-4 w-4 text-amber-700" />
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-1 text-zinc-600">
+                <span className="truncate text-xs font-bold uppercase">Ctas. Ctes.</span>
+                <Wallet className="h-4 w-4 shrink-0 text-amber-700" />
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-zinc-950">
+              <p className="mt-2 break-words text-lg font-extrabold text-zinc-950 sm:text-2xl">
                 {formatARS(data.totals.totalCustomerDebt)}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -317,12 +317,12 @@ export default function AdminMonitorPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-4">
-              <div className="flex items-center justify-between text-zinc-600">
-                <span className="text-xs font-bold uppercase">Stock Bajo</span>
-                <Package className="h-4 w-4 text-amber-700" />
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5 sm:p-4">
+              <div className="flex items-center justify-between gap-1 text-zinc-600">
+                <span className="truncate text-xs font-bold uppercase">Stock Bajo</span>
+                <Package className="h-4 w-4 shrink-0 text-amber-700" />
               </div>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-950">
+              <p className="mt-2 text-2xl font-extrabold text-zinc-950 sm:text-3xl">
                 {data.totals.totalLowStockCount}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -333,7 +333,7 @@ export default function AdminMonitorPage() {
 
           {/* Barra de búsqueda y filtros rápidos */}
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3.5">
-            <div className="relative min-w-[240px] flex-1">
+            <div className="relative w-full min-w-0 sm:min-w-[240px] sm:flex-1">
               <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-zinc-500" />
               <input
                 value={search}
@@ -370,8 +370,136 @@ export default function AdminMonitorPage() {
             </div>
           </div>
 
-          {/* Tabla detallada de monitoreo por comercio */}
-          <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+          {/* Vista tarjetas en móvil y tablet */}
+          <div className="space-y-3 lg:hidden">
+            {filteredBusinesses.length === 0 ? (
+              <div className="rounded-xl border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-600">
+                No hay comercios que coincidan con el filtro actual.
+              </div>
+            ) : (
+              filteredBusinesses.map((b) => {
+                const isCurrent = activeBusiness?.id === b.id;
+                const certWarning =
+                  b.arca.certDaysRemaining !== null &&
+                  b.arca.certDaysRemaining <= 30;
+                return (
+                  <div
+                    key={b.id}
+                    className={`space-y-3 rounded-xl border bg-white p-4 ${
+                      isCurrent
+                        ? "border-amber-500 bg-amber-50/40"
+                        : "border-zinc-200"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-base font-extrabold text-zinc-950">
+                          {b.name}
+                        </p>
+                        <p className="font-mono text-xs text-zinc-600">
+                          {b.code}
+                          {b.cuit ? ` · ${formatCuit(b.cuit)}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                          b.arca.environment === "PRODUCCION"
+                            ? "bg-emerald-100 text-emerald-900"
+                            : b.arca.environment === "HOMOLOGACION"
+                              ? "bg-amber-100 text-amber-950"
+                              : "bg-zinc-200 text-zinc-800"
+                        }`}
+                      >
+                        {b.arca.environment} · PV {b.arca.pointOfSale}
+                      </span>
+                    </div>
+
+                    {(b.pendingArcaCount > 0 || certWarning) && (
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        {b.pendingArcaCount > 0 && (
+                          <span className="rounded bg-red-600 px-2 py-0.5 font-extrabold text-white">
+                            {b.pendingArcaCount} SIN CAE
+                          </span>
+                        )}
+                        {certWarning && (
+                          <span className="font-bold text-red-700">
+                            Cert vence en {b.arca.certDaysRemaining}d
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-zinc-50 p-2.5 text-xs">
+                      <div>
+                        <p className="text-zinc-500">Ventas hoy</p>
+                        <p className="font-extrabold text-emerald-800">
+                          {formatARS(b.todaySalesTotal)} ({b.todaySalesCount})
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-zinc-500">Ventas mes</p>
+                        <p className="font-bold text-zinc-950">
+                          {formatARS(b.monthSalesTotal)} ({b.monthSalesCount})
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-zinc-500">Deuda clientes</p>
+                        <p
+                          className={`font-bold ${
+                            b.totalCustomerDebt > 0
+                              ? "text-red-700"
+                              : "text-emerald-700"
+                          }`}
+                        >
+                          {formatARS(b.totalCustomerDebt)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-zinc-500">Equipo / Stock</p>
+                        <p className="font-semibold text-zinc-800">
+                          {b.activeSellersCount} vend. · {b.productsCount} prod.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(b, "/")}
+                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        Entrar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(b, "/parte-diario")}
+                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-800"
+                      >
+                        Caja
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(b, "/clientes")}
+                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-800"
+                      >
+                        Clientes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(b, "/configuracion")}
+                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-800"
+                      >
+                        AFIP
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Tabla detallada de monitoreo por comercio en escritorio */}
+          <div className="hidden overflow-hidden rounded-xl border border-zinc-200 bg-white lg:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-600">

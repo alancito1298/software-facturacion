@@ -331,14 +331,14 @@ export default function ProductosPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3">
-        <div className="relative flex-1 min-w-[260px]">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 sm:gap-3">
+        <div className="relative w-full min-w-0 sm:min-w-[240px] sm:flex-1">
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
           <input
             ref={searchInputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Escanear código de barras o buscar por SKU / nombre / marca..."
+            placeholder="Escanear código o buscar por SKU / nombre / marca..."
             className="w-full rounded-lg border border-zinc-300 py-2 pr-9 pl-9 text-sm outline-none focus:border-zinc-900"
           />
           <Barcode className="pointer-events-none absolute top-2.5 right-3 h-4 w-4 text-zinc-400" />
@@ -348,7 +348,7 @@ export default function ProductosPage() {
           aria-label="Filtrar por categoría"
           value={selectedCategoryId}
           onChange={(e) => setSelectedCategoryId(e.target.value)}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-900"
+          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-900 sm:w-auto"
         >
           <option value="">Todas las categorías</option>
           {categories.map((cat) => (
@@ -362,7 +362,7 @@ export default function ProductosPage() {
           aria-label="Filtrar por proveedor"
           value={selectedSupplierId}
           onChange={(e) => setSelectedSupplierId(e.target.value)}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-900"
+          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 outline-none focus:border-zinc-900 sm:w-auto"
         >
           <option value="">Todos los proveedores</option>
           {suppliers.map((sup) => (
@@ -375,7 +375,7 @@ export default function ProductosPage() {
         <button
           type="button"
           onClick={() => setOnlyLowStock((prev) => !prev)}
-          className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+          className={`inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition sm:w-auto ${
             onlyLowStock
               ? "border-amber-500 bg-amber-50 text-amber-800"
               : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
@@ -393,7 +393,102 @@ export default function ProductosPage() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <div className="overflow-x-auto">
+        {/* Vista tarjetas en móvil */}
+        <div className="md:hidden">
+          {loading ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              Cargando productos...
+            </p>
+          ) : products.length === 0 ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              No se encontraron artículos con los filtros actuales.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200">
+              {products.map((product) => (
+                <div key={product.id} className="space-y-2.5 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-zinc-900">
+                        {product.name}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {[product.brand, product.category?.name]
+                          .filter(Boolean)
+                          .join(" · ") || "Sin clasificar"}
+                      </p>
+                      <p className="mt-0.5 font-mono text-xs text-zinc-500">
+                        {product.sku}
+                        {product.barcode ? ` · ${product.barcode}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                        product.isLowStock
+                          ? "border-red-400 bg-red-100 text-red-800"
+                          : "border-emerald-400 bg-emerald-100 text-emerald-900"
+                      }`}
+                    >
+                      {product.currentStock} u.
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="space-x-3">
+                      <span className="text-zinc-500">
+                        Costo: <strong>{formatARS(product.costPrice)}</strong>
+                      </span>
+                      <span className="text-sm font-extrabold text-zinc-950">
+                        {formatARS(product.salePrice)}
+                      </span>
+                    </div>
+                    <span className="text-zinc-500">
+                      Mín: {product.minStock}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setRelationsProductId(product.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                      Prov.
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPriceProduct(product)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+                    >
+                      <DollarSign className="h-3.5 w-3.5" />
+                      Precio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStockProduct(product)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+                    >
+                      <ArrowUpDown className="h-3.5 w-3.5" />
+                      Stock
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormProduct(product)}
+                      className="ml-auto inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Editar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Vista tabla en tablet y escritorio */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
               <tr>
@@ -530,8 +625,8 @@ export default function ProductosPage() {
       )}
 
       {showCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-zinc-950">
                 Nueva categoría / rubro
@@ -585,8 +680,8 @@ export default function ProductosPage() {
       )}
 
       {showSupplierModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-zinc-950">
                 Nuevo distribuidor / proveedor

@@ -255,8 +255,8 @@ export default function ComprobantesPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3">
-        <div className="relative flex-1 min-w-[240px]">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 sm:gap-3">
+        <div className="relative w-full min-w-0 sm:min-w-[220px] sm:flex-1">
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
           <input
             value={q}
@@ -269,7 +269,7 @@ export default function ComprobantesPage() {
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as DocumentType | "")}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs sm:w-auto"
         >
           <option value="">Todos los tipos</option>
           <option value="FACTURA_A">Factura A</option>
@@ -290,7 +290,7 @@ export default function ComprobantesPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs"
+          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs sm:w-auto"
         >
           <option value="">Todos los estados</option>
           <option value="AUTORIZADO">Autorizado ARCA</option>
@@ -314,7 +314,159 @@ export default function ComprobantesPage() {
       )}
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <div className="overflow-x-auto">
+        {/* Vista tarjetas en móvil */}
+        <div className="md:hidden">
+          {loading ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              Cargando comprobantes...
+            </p>
+          ) : docs.length === 0 ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              No hay comprobantes registrados.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200">
+              {docs.map((doc) => {
+                const formattedNum =
+                  doc.number !== null
+                    ? `${String(doc.pointOfSale).padStart(4, "0")}-${String(doc.number).padStart(8, "0")}`
+                    : "Pendiente";
+                const canCreditNote =
+                  (doc.type.startsWith("FACTURA_") &&
+                    doc.status === "AUTORIZADO") ||
+                  (doc.type === "REMITO" && doc.status === "EMITIDO");
+                const isInCurrentAccount = (doc.payments ?? []).some(
+                  (p) => p.method === "CUENTA_CORRIENTE",
+                );
+                const canSendToCurrentAccount =
+                  !isInCurrentAccount &&
+                  ((doc.type.startsWith("FACTURA_") &&
+                    (doc.status === "AUTORIZADO" ||
+                      doc.status === "PENDIENTE_ARCA")) ||
+                    (doc.type === "REMITO" && doc.status === "EMITIDO"));
+
+                return (
+                  <div key={doc.id} className="space-y-2.5 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase text-zinc-900">
+                          {doc.type.replace(/_/g, " ")}
+                        </p>
+                        <p className="font-mono text-xs text-zinc-600">
+                          {formattedNum}
+                        </p>
+                        <p className="mt-0.5 text-xs text-zinc-500">
+                          {formatDateTime(doc.issueDate)}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-base font-extrabold text-zinc-950">
+                          {formatARS(doc.totalAmount)}
+                        </p>
+                        <div className="mt-1 flex flex-wrap justify-end gap-1">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[doc.status]}`}
+                          >
+                            {doc.status.replace(/_/g, " ")}
+                          </span>
+                          {isInCurrentAccount && (
+                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                              Cta. Cte.
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-zinc-700">
+                      <p className="font-medium text-zinc-900">
+                        {doc.customerName}
+                      </p>
+                      {doc.arcaAuth?.cae && (
+                        <p className="font-mono text-[11px] text-zinc-500">
+                          CAE: {doc.arcaAuth.cae}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenPrint(doc.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        Ver / Imprimir
+                      </button>
+
+                      {(doc.status === "PENDIENTE_ARCA" ||
+                        doc.status === "RECHAZADO_ARCA") && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRetryArca(doc.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Reintentar
+                        </button>
+                      )}
+
+                      {doc.type === "PRESUPUESTO" &&
+                        doc.status === "EMITIDO" && (
+                          <button
+                            type="button"
+                            onClick={() => setConvertTarget(doc)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800"
+                          >
+                            <FileCheck className="h-3.5 w-3.5" />
+                            Convertir
+                          </button>
+                        )}
+
+                      {canSendToCurrentAccount && (
+                        <button
+                          type="button"
+                          onClick={() => openSendToCurrentAccount(doc)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800"
+                        >
+                          <Wallet className="h-3.5 w-3.5" />
+                          A Cta. Cte.
+                        </button>
+                      )}
+
+                      {canCreditNote && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setNcTarget(doc)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700"
+                          >
+                            <FileMinus className="h-3.5 w-3.5" />
+                            NC
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNdTarget(doc);
+                              setNdAmount("");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700"
+                          >
+                            <FilePlus className="h-3.5 w-3.5" />
+                            ND
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Vista tabla en tablet y escritorio */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
               <tr>
@@ -485,8 +637,8 @@ export default function ComprobantesPage() {
       )}
 
       {ncTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 Emitir Nota de Crédito
@@ -545,8 +697,8 @@ export default function ComprobantesPage() {
       )}
 
       {ndTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 Emitir Nota de Débito
@@ -620,8 +772,8 @@ export default function ComprobantesPage() {
       )}
 
       {ccTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 Enviar Comprobante a Cuenta Corriente
@@ -701,8 +853,8 @@ export default function ComprobantesPage() {
       )}
 
       {convertTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 Convertir Presupuesto a Venta

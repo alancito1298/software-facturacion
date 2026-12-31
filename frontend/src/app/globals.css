@@ -36,6 +36,8 @@
 
 html {
   font-size: var(--a11y-font-scale);
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
 }
 
 html[data-text-scale="normal"] {
@@ -50,11 +52,43 @@ html[data-text-scale="xlarge"] {
   --a11y-font-scale: 20px;
 }
 
+/* Escala fluida adaptable en tablets y celulares conservando accesibilidad */
+@media (max-width: 1023px) {
+  :root,
+  html[data-text-scale="large"] {
+    --a11y-font-scale: 16px;
+  }
+
+  html[data-text-scale="normal"] {
+    --a11y-font-scale: 15px;
+  }
+
+  html[data-text-scale="xlarge"] {
+    --a11y-font-scale: 18px;
+  }
+}
+
+@media (max-width: 639px) {
+  :root,
+  html[data-text-scale="large"] {
+    --a11y-font-scale: 14.5px;
+  }
+
+  html[data-text-scale="normal"] {
+    --a11y-font-scale: 13.5px;
+  }
+
+  html[data-text-scale="xlarge"] {
+    --a11y-font-scale: 16.5px;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   font-variant-numeric: tabular-nums;
+  overflow-x: clip;
 }
 
 /* Números legibles y alineados en tablas e inputs */

@@ -426,12 +426,12 @@ export default function ParteDiarioPage() {
       ) : (
         <>
           {/* KPIs principales */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-zinc-200 bg-white p-5">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+            <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
               <p className="text-xs font-bold uppercase text-zinc-600">
                 Ventas Netas ({report.salesCount} comp.)
               </p>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-950">
+              <p className="mt-2 break-words text-2xl font-extrabold text-zinc-950 sm:text-3xl">
                 {formatARS(report.netSalesTotal)}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -440,14 +440,14 @@ export default function ParteDiarioPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-5">
+            <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
               <div className="flex items-center justify-between text-zinc-600">
                 <p className="text-xs font-bold uppercase">
                   Efectivo Esperado en Caja
                 </p>
-                <Wallet className="h-5 w-5 text-emerald-700" />
+                <Wallet className="h-5 w-5 shrink-0 text-emerald-700" />
               </div>
-              <p className="mt-2 text-3xl font-extrabold text-emerald-800">
+              <p className="mt-2 break-words text-2xl font-extrabold text-emerald-800 sm:text-3xl">
                 {formatARS(report.expectedCash)}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -455,11 +455,11 @@ export default function ParteDiarioPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-5">
+            <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
               <p className="text-xs font-bold uppercase text-zinc-600">
                 Cobros Cuenta Corriente
               </p>
-              <p className="mt-2 text-3xl font-extrabold text-zinc-950">
+              <p className="mt-2 break-words text-2xl font-extrabold text-zinc-950 sm:text-3xl">
                 {formatARS(report.customerPaymentsTotal)}
               </p>
               <p className="mt-1 text-xs text-zinc-600">
@@ -468,14 +468,14 @@ export default function ParteDiarioPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 bg-white p-5">
+            <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5">
               <p className="text-xs font-bold uppercase text-zinc-600">
                 Movimientos Manuales
               </p>
-              <p className="mt-2 text-xl font-extrabold text-emerald-700">
+              <p className="mt-2 break-words text-lg font-extrabold text-emerald-700 sm:text-xl">
                 + {formatARS(report.manualIncomeTotal)}
               </p>
-              <p className="text-xl font-extrabold text-red-700">
+              <p className="break-words text-lg font-extrabold text-red-700 sm:text-xl">
                 - {formatARS(report.manualExpenseTotal)}
               </p>
             </div>
@@ -542,8 +542,8 @@ export default function ParteDiarioPage() {
             </div>
 
             {/* Arqueo y Cierre de Caja */}
-            <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 lg:col-span-6">
-              <div className="flex items-center justify-between">
+            <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 lg:col-span-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-zinc-950">
                   Arqueo y Cierre del Parte Diario
                 </h2>
@@ -632,7 +632,7 @@ export default function ParteDiarioPage() {
                 />
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-1 print:hidden">
+              <div className="flex flex-col gap-2 pt-1 sm:flex-row print:hidden">
                 {!isClosed ? (
                   <>
                     <button
@@ -678,14 +678,14 @@ export default function ParteDiarioPage() {
             {!isClosed && (
               <form
                 onSubmit={handleAddMovement}
-                className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 sm:grid-cols-12 print:hidden"
+                className="grid grid-cols-1 gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 sm:grid-cols-2 lg:grid-cols-12 print:hidden"
               >
                 <select
                   value={mvType}
                   onChange={(e) =>
                     setMvType(e.target.value as CashMovementType)
                   }
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-bold sm:col-span-2"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-bold lg:col-span-2"
                 >
                   <option value="EXPENSE">Egreso / Gasto (-)</option>
                   <option value="INCOME">Ingreso (+)</option>
@@ -699,13 +699,13 @@ export default function ParteDiarioPage() {
                   value={mvAmount}
                   onChange={(e) => setMvAmount(e.target.value)}
                   placeholder="Monto ARS"
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-bold sm:col-span-2"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-bold lg:col-span-2"
                 />
 
                 <select
                   value={mvMethod}
                   onChange={(e) => setMvMethod(e.target.value as PaymentMethod)}
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm sm:col-span-2"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm lg:col-span-2"
                 >
                   <option value="EFECTIVO">Efectivo</option>
                   <option value="TRANSFERENCIA">Transferencia</option>
@@ -717,7 +717,7 @@ export default function ParteDiarioPage() {
                   value={mvCategory}
                   onChange={(e) => setMvCategory(e.target.value)}
                   placeholder="Rubro (ej. Flete, Retiro)"
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm sm:col-span-2"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm lg:col-span-2"
                 />
 
                 <input
@@ -725,13 +725,13 @@ export default function ParteDiarioPage() {
                   value={mvDescription}
                   onChange={(e) => setMvDescription(e.target.value)}
                   placeholder="Descripción del movimiento..."
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm sm:col-span-3"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm sm:col-span-2 lg:col-span-3"
                 />
 
                 <button
                   type="submit"
                   disabled={addingMv}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-bold text-white hover:bg-zinc-800 disabled:opacity-50 sm:col-span-1"
+                  className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-bold text-white hover:bg-zinc-800 disabled:opacity-50 sm:col-span-2 lg:col-span-1"
                 >
                   <Plus className="h-4 w-4" />
                   Sumar

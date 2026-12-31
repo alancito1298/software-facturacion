@@ -159,13 +159,13 @@ export function AfipCertsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="afip-certs-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+      <div className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-xl">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center gap-2.5">
             <FileKey2 className="h-5 w-5 text-zinc-700" />
             <div>
@@ -191,7 +191,7 @@ export function AfipCertsModal({
           </button>
         </div>
 
-        <div className="space-y-4 p-6">
+        <div className="space-y-4 p-4 sm:p-6">
           {/* Estado actual del certificado */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs">
             <div className="space-y-0.5">
@@ -233,7 +233,7 @@ export function AfipCertsModal({
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-2 border-b border-zinc-200">
+          <div className="flex flex-wrap gap-2 border-b border-zinc-200">
             <button
               type="button"
               onClick={() => setTab("upload")}

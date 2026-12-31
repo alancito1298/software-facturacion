@@ -119,7 +119,54 @@ export default function ProveedoresPage() {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-left text-sm">
+        {/* Vista tarjetas en móvil */}
+        <div className="md:hidden">
+          {loading ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              Cargando proveedores...
+            </p>
+          ) : suppliers.length === 0 ? (
+            <p className="p-6 text-center text-sm text-zinc-500">
+              No hay proveedores registrados.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200">
+              {suppliers.map((sup) => (
+                <div
+                  key={sup.id}
+                  className="flex items-start justify-between gap-3 p-3.5"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-semibold text-zinc-900">{sup.name}</p>
+                    <p className="font-mono text-xs text-zinc-600">
+                      {sup.cuit ? `CUIT ${formatCuit(sup.cuit)}` : "Sin CUIT"}
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      {[sup.phone, sup.email].filter(Boolean).join(" · ") ||
+                        "Sin contacto"}
+                    </p>
+                    <p className="text-xs font-medium text-zinc-700">
+                      {sup._count?.products ?? 0} artículos vinculados
+                    </p>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => openModal(sup)}
+                      className="shrink-0 rounded-lg border border-zinc-300 p-2 text-zinc-700 hover:bg-zinc-100"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Vista tabla en tablet y escritorio */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-left text-sm">
           <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
             <tr>
               <th className="px-4 py-3">Razón social</th>
@@ -173,11 +220,12 @@ export default function ProveedoresPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {editing !== undefined && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 {editing ? "Editar proveedor" : "Nuevo proveedor"}

@@ -764,8 +764,8 @@ export default function PlantillasPage() {
         </div>
 
         {/* Columna derecha: Vista previa en vivo */}
-        <div className="xl:col-span-6">
-          <div className="sticky top-28 space-y-3 rounded-xl border border-zinc-200 bg-white p-5">
+        <div className="min-w-0 xl:col-span-6">
+          <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 xl:sticky xl:top-24">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3">
               <div>
                 <h2 className="text-base font-bold text-zinc-950">
@@ -801,13 +801,13 @@ export default function PlantillasPage() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-100 p-4">
+            <div className="overflow-x-auto rounded-xl bg-slate-100 p-2.5 sm:p-4">
               <div
                 style={{ borderColor: draft.primaryColor }}
                 className={`mx-auto overflow-hidden rounded-lg border-2 bg-white shadow-md ${
                   previewMode === "TICKET"
                     ? "max-w-[330px] text-xs"
-                    : "w-full text-xs"
+                    : "min-w-[460px] w-full text-xs"
                 }`}
               >
                 <div
